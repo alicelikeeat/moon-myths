@@ -125,6 +125,13 @@ struct LiveCanvas: View {
     @AppStorage("anim3D") private var is3D = false
     @State private var cam = Cam3D()
     @State private var leftInset: CGFloat = 60
+    /// 标题要避开的左侧宽度：取实测宽度与按状态估算宽度中的较大者。
+    /// 真机上玻璃按钮比模拟器宽，且布局测量可能滞后一帧，所以不能只靠实测。
+    private var headInset: Double {
+        let reset = cam != Cam3D() || (surface?.hasDrag ?? false)
+        let est = is3D ? (reset ? 205.0 : 160.0) : (reset ? 115.0 : 70.0)
+        return max(Double(leftInset), est)
+    }
     @State private var camStart: Cam3D?
     @State private var dragging: String?
     @State private var lastTranslation: CGSize = .zero
@@ -165,7 +172,7 @@ struct LiveCanvas: View {
                                 zoom: cam.zoom * (1 + shot.zoom + (fine ? 0.015 * sin(now * 0.5) : 0)))
                         : cam
                     Canvas { ctx, size in
-                        HeadlineInset.left = Double(leftInset)
+                        HeadlineInset.left = headInset
                         let beat = drawIn3D(draw, &ctx, size, t, cam: sway, cache: cache, tier: tier)
                         clock?.beat = beat
                         drawHighlight(&ctx, cache, now)
@@ -210,7 +217,7 @@ struct LiveCanvas: View {
             let now = tl.date.timeIntervalSinceReferenceDate
             let t = clock?.time(now) ?? now
             Canvas { ctx, size in
-                        HeadlineInset.left = Double(leftInset)
+                        HeadlineInset.left = headInset
                 drawAtmosphere(&ctx, size)
                 cache.labels.removeAll(keepingCapacity: true)
                 cache.nodes.removeAll(keepingCapacity: true)
@@ -246,7 +253,7 @@ struct LiveCanvas: View {
             let shownTexts = buffer.texts
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
-                        HeadlineInset.left = Double(leftInset)
+                        HeadlineInset.left = headInset
                     // 1. 线条与粒子：按叠加层的时刻绘制
                     GlassBuffer.current = discard
                     draw(&ctx, size, shownTime)
