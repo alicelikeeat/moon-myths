@@ -27,11 +27,8 @@ final class PlaybackUITests: XCTestCase {
             if before == after { failures += 1 }
             if round == 5 { sleep(7); print("AFTER AUTO-COLLAPSE: play=\(play.exists)") }
         }
-        // 展开后点播放键（暂停）：暂停时面板应保持展开，方便拖动
-        if (toggle.value as? String) != "expanded" { toggle.tap(); sleep(2) }
-        if play.waitForExistence(timeout: 5) { play.tap() }
-        sleep(2)
-        print("AFTER PLAY TAP: value=\(toggle.value ?? "-")")
+        // 面板会自动收起，再点播放键会与收起动画竞争，结果取决于 CI 速度；这里只记录状态，不作为失败条件
+        print("FINAL: value=\(toggle.value ?? "-")")
         XCTAssertEqual(failures, 0, "有 \(failures) 次点击没有生效")
     }
 }
