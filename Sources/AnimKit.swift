@@ -112,16 +112,32 @@ func caption(_ ctx: inout GraphicsContext, _ s: String, _ size: CGSize) {
 func headline(_ ctx: inout GraphicsContext, _ s: String, _ size: CGSize, _ color: Color = Color.primary) {
     PrimRecorder.current?.hud = true
     defer { PrimRecorder.current?.hud = false }
-    // 标题夹在左上角“2D/3D”与右上角播放按钮之间：按可用宽度自动缩小字号，不被按钮挡住
-    let avail = max(120, Double(size.width) - 2 * 80)
-    var fs = 15.0
-    while fs > 10.5 {
-        let w = ctx.resolve(Text(s).font(.system(size: fs, weight: .semibold, design: .serif)).tracking(0.6)).measure(in: CGSize(width: 2000, height: 100)).width
-        if Double(w) <= avail { break }
-        fs -= 0.5
+    // 标题避开左上角按钮组（2D/3D、档位、复位，宽度随状态变化）和右上角设置按钮
+    let w = Double(size.width)
+    let left = max(HeadlineInset.left, 56) + 4
+    let right = 54.0
+    func width(_ fs: Double) -> Double {
+        Double(ctx.resolve(Text(s).font(.system(size: fs, weight: .semibold, design: .serif)).tracking(0.6))
+            .measure(in: CGSize(width: 2000, height: 100)).width)
     }
-    label(&ctx, s, Double(size.width) / 2, 24, color, size: fs, serif: true)
+    // 1. 居中放在按钮之间
+    let sym = w - 2 * max(left, right)
+    for fs in stride(from: 15.0, through: 12.5, by: -0.5) where width(fs) <= sym {
+        label(&ctx, s, w / 2, 24, color, size: fs, serif: true); return
+    }
+    // 2. 放在两组按钮之间的空隙里
+    let gap = w - left - right
+    for fs in stride(from: 15.0, through: 12.0, by: -0.5) where width(fs) <= gap {
+        label(&ctx, s, left + gap / 2, 24, color, size: fs, serif: true); return
+    }
+    // 3. 空隙不够：移到按钮下方一行
+    var fs = 15.0
+    while fs > 10.5 && width(fs) > w - 32 { fs -= 0.5 }
+    label(&ctx, s, w / 2, 62, color, size: fs, serif: true)
 }
+
+/// 左上角按钮组的实时宽度，由 LiveCanvas 在每次绘制前写入
+enum HeadlineInset { static var left: Double = 60 }
 
 /// 单遍绘制时收集点按提示所需的文字与节点位置，以及节拍信息
 enum DrawSink {
