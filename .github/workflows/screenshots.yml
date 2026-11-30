@@ -84,6 +84,8 @@ jobs:
           fi
           if [ "${{ inputs.only }}" = "anim" ]; then
             for c in 0 1 2; do run_shot "anim-kant-$c" -book kant-cpr -startChapter $c -anim3D NO -appearance light; done
+            run_shot "anim-kant-3d" -book kant-cpr -startChapter 0 -anim3D YES -appearance light
+            run_shot "anim-lunyu-3d" -book lunyu -startChapter 0 -anim3D YES -appearance light
             run_shot "anim-hegel-3" -book hegel-phen -startChapter 3 -anim3D NO -appearance dark
             run_shot "anim-ddj-0" -book daodejing -startChapter 0 -anim3D NO -appearance light
             run_shot "anim-grid-ddj" -animGrid daodejing-zh -animPage 0 -animBeat 2 -anim3D NO -appearance light

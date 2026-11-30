@@ -124,6 +124,7 @@ struct LiveCanvas: View {
     @State private var cache = InspectCache()
     @AppStorage("anim3D") private var is3D = false
     @State private var cam = Cam3D()
+    @State private var leftInset: CGFloat = 60
     @State private var camStart: Cam3D?
     @State private var dragging: String?
     @State private var lastTranslation: CGSize = .zero
@@ -164,6 +165,7 @@ struct LiveCanvas: View {
                                 zoom: cam.zoom * (1 + shot.zoom + (fine ? 0.015 * sin(now * 0.5) : 0)))
                         : cam
                     Canvas { ctx, size in
+                        HeadlineInset.left = Double(leftInset)
                         let beat = drawIn3D(draw, &ctx, size, t, cam: sway, cache: cache, tier: tier)
                         clock?.beat = beat
                         drawHighlight(&ctx, cache, now)
@@ -208,6 +210,7 @@ struct LiveCanvas: View {
             let now = tl.date.timeIntervalSinceReferenceDate
             let t = clock?.time(now) ?? now
             Canvas { ctx, size in
+                        HeadlineInset.left = Double(leftInset)
                 drawAtmosphere(&ctx, size)
                 cache.labels.removeAll(keepingCapacity: true)
                 cache.nodes.removeAll(keepingCapacity: true)
@@ -243,6 +246,7 @@ struct LiveCanvas: View {
             let shownTexts = buffer.texts
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
+                        HeadlineInset.left = Double(leftInset)
                     // 1. 线条与粒子：按叠加层的时刻绘制
                     GlassBuffer.current = discard
                     draw(&ctx, size, shownTime)
@@ -299,6 +303,7 @@ struct LiveCanvas: View {
             }
         }
         .padding(10)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftInset = $0 }
     }
 
     private var dragGesture: some Gesture {
