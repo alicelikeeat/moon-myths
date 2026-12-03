@@ -313,7 +313,6 @@ private struct ReaderContent: View {
     @State private var basicAnims = false
     @State private var comments: CommentDoc?
     @State private var playing: AnimPlay?
-    @State private var woven: Set<Int> = []      // 金线已展开的至高段落
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
@@ -377,12 +376,6 @@ private struct ReaderContent: View {
                 withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
                 highlight = target
                 pendingJump = nil
-                if anims[target]?.supreme == true {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(450))
-                        withAnimation(.easeInOut(duration: 2.4)) { _ = woven.insert(target) }
-                    }
-                }
                 Task {
                     try? await Task.sleep(for: .seconds(2.5))
                     withAnimation { if highlight == target { highlight = nil } }
@@ -492,7 +485,6 @@ private struct ReaderContent: View {
     private func paragraph(_ p: Para) -> some View {
         let marked = bookmarks.contains(p.id)
         let supreme = anims[p.id]?.supreme == true
-        let thread: Double = supreme && woven.contains(p.id) ? 1 : 0
         return HStack(alignment: .top, spacing: 8) {
             if marked {
                 Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Moon.gold).padding(.top, 4)
@@ -504,7 +496,6 @@ private struct ReaderContent: View {
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .lineSpacing(fontSize * 0.35)
                         .fixedSize(horizontal: false, vertical: true)
-                        .goldThreads(thread)
                         .textSelection(.enabled)
                 }
                 ForEach(targets, id: \.self) { lang in
@@ -516,7 +507,6 @@ private struct ReaderContent: View {
                         .foregroundStyle(Color.primary.opacity(t == nil ? 0.35 : (hideOriginal ? 0.9 : 0.65)))
                         .lineSpacing(fontSize * 0.3)
                         .fixedSize(horizontal: false, vertical: true)
-                        .goldThreads(hideOriginal ? thread : 0)
                         .textSelection(.enabled)
                     }
                 }
@@ -561,28 +551,22 @@ private struct ReaderContent: View {
             .onAppear { for lang in targets { translator(lang).request(p.id, p.text) } }
         }
         .padding(highlight == p.id || supreme ? 12 : 0)
+        .padding(.top, supreme ? 14 : 0)
         .background {
             if supreme {
-                // 至高段落：背景中心一轮金色的“太阳”（皇冠为核心）；点按后光芒展开，金光射向每个字
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(woven.contains(p.id) || highlight == p.id ? Glass.regular.tint(Moon.gold.opacity(0.12)) : Glass.clear,
-                                     in: .rect(cornerRadius: 18, style: .continuous))
-                    SupremeSun(lit: woven.contains(p.id))
-                }
+                // 至高段落：一层清透的 Liquid Glass、细金边，右上角一枚静止的金色皇冠
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(highlight == p.id ? Glass.regular.tint(Moon.gold.opacity(0.18)) : Glass.clear,
+                                 in: .rect(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Moon.gold.opacity(0.3), lineWidth: 0.7))
+                    .overlay(alignment: .topTrailing) { SupremeCrown().padding(6) }
             } else if highlight == p.id {
                 RoundedRectangle(cornerRadius: 16).fill(Color.clear)
                     .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.25)), in: .rect(cornerRadius: 16))
             }
         }
-        .contentShape(.rect)
-        .simultaneousGesture(TapGesture().onEnded {
-            guard supreme else { return }
-            withAnimation(.easeInOut(duration: woven.contains(p.id) ? 1.2 : 2.4)) {
-                if woven.contains(p.id) { woven.remove(p.id) } else { woven.insert(p.id) }
-            }
-        })
         .contextMenu {
             Button(marked ? "移除书签" : "加入书签", systemImage: marked ? "bookmark.slash" : "bookmark") {
                 if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
