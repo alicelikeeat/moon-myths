@@ -4,10 +4,13 @@ import SwiftUI
 // 静止时只有一枚金色皇冠（Liquid Glass 小圆片里）。读者一点段落，皇冠渐渐收起，
 // 从皇冠的位置抽出一缕缕金色丝线，按离皇冠的远近依次飞到每个字旁，绕字一周；再点一次，金线收回皇冠。
 
-/// 逐字绘制金线的文字渲染器（progress 0 → 1 可动画）
+/// 让每个字母依次发出金光的文字渲染器（progress 0 → 1 可动画）
+/// 从皇冠所在的右上角开始，按远近逐字点亮：字形本身变成金色，背后透出柔和的金色光晕；
+/// 点亮之前有一缕细细的金光从皇冠飞到这个字。
 struct GoldThreadRenderer: TextRenderer, Animatable {
     var progress: Double
-    /// 金线出发点（皇冠所在处），相对文字排版区域：x 为宽度的比例，y 为点
+    var dark = false
+    /// 出发点（皇冠所在处）：x 为排版宽度的比例，y 为点
     var origin = CGPoint(x: 1, y: -14)
 
     var animatableData: Double {
@@ -15,65 +18,80 @@ struct GoldThreadRenderer: TextRenderer, Animatable {
         set { progress = newValue }
     }
 
+    private var glowColor: Color { Color(red: 1.0, green: 0.80, blue: 0.34) }
+    private var inkColors: [Color] {
+        dark ? [Color(red: 1.0, green: 0.86, blue: 0.52), Color(red: 1.0, green: 0.96, blue: 0.82), Color(red: 0.98, green: 0.78, blue: 0.40)]
+             : [Color(red: 0.72, green: 0.50, blue: 0.08), Color(red: 0.88, green: 0.66, blue: 0.18), Color(red: 0.66, green: 0.44, blue: 0.06)]
+    }
+
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
-        for line in layout { ctx.draw(line) }
-        guard progress > 0.001 else { return }
-
-        // 每个字的外框
-        var boxes: [CGRect] = []
-        var width = 0.0
+        guard progress > 0.001 else {
+            for line in layout { ctx.draw(line) }
+            return
+        }
+        // 逐字（字形片段）收集，并算出每个字自己的点亮进度
+        var slices: [(Text.Layout.RunSlice, CGRect)] = []
+        var bounds = CGRect.null
         for line in layout {
-            width = max(width, line.typographicBounds.rect.maxX)
-            for run in line {
-                for slice in run {
-                    let r = slice.typographicBounds.rect
-                    if r.width > 0.5 { boxes.append(r) }
-                }
-            }
+            bounds = bounds.union(line.typographicBounds.rect)
+            for run in line { for slice in run { slices.append((slice, slice.typographicBounds.rect)) } }
         }
-        guard !boxes.isEmpty else { return }
-        let o = CGPoint(x: origin.x * width, y: origin.y)
-        let far = boxes.map { hypot($0.midX - o.x, $0.midY - o.y) }.max() ?? 1
+        let o = CGPoint(x: origin.x * bounds.maxX, y: origin.y)
+        let far = slices.map { hypot($0.1.midX - o.x, $0.1.midY - o.y) }.max() ?? 1
+        let local: [Double] = slices.map { _, r in
+            let d = hypot(r.midX - o.x, r.midY - o.y) / max(1, far)
+            return min(1, max(0, (progress - d * 0.6) / 0.4))
+        }
+        let area = Path(bounds.insetBy(dx: -12, dy: -12))
+        let ink = GraphicsContext.Shading.linearGradient(Gradient(colors: inkColors),
+                                                         startPoint: CGPoint(x: bounds.minX, y: bounds.minY),
+                                                         endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY))
 
-        let settled = progress >= 0.999
-        var frame = Path()          // 已绕好的金线
-        var flying = Path()         // 正在飞行的金线
-        for b in boxes {
-            let d = hypot(b.midX - o.x, b.midY - o.y) / max(1, far)
-            let local = min(1, max(0, (progress - d * 0.55) / 0.45))
-            guard local > 0 else { continue }
-            let box = RoundedRectangle(cornerRadius: min(4, b.height * 0.25), style: .continuous)
-                .path(in: b.insetBy(dx: -1.2, dy: -0.6))
-            if settled || local >= 1 {
-                frame.addPath(box)
-            } else {
-                // 前 40%：一缕金线从皇冠飞来；后 60%：绕字一周
-                let fly = min(1, local / 0.4)
-                if fly < 1 {
-                    var curve = Path()
-                    let mid = CGPoint(x: (o.x + b.midX) / 2 + (b.midY - o.y) * 0.18, y: min(o.y, b.minY) - 18)
-                    curve.move(to: o)
-                    curve.addQuadCurve(to: CGPoint(x: b.midX, y: b.minY), control: mid)
-                    flying.addPath(curve.trimmedPath(from: max(0, fly - 0.35), to: fly))
-                } else {
-                    frame.addPath(box.trimmedPath(from: 0, to: (local - 0.4) / 0.6))
-                }
+        // 1. 原来的字：随着点亮渐渐退去
+        for (i, (slice, _)) in slices.enumerated() {
+            var c = ctx
+            c.opacity = 1 - local[i]
+            c.draw(slice)
+        }
+        // 2. 金色光晕：把已点亮的字形画进一层、染成金色、再模糊，叠两层（近光与远光）
+        func goldLayer(_ g: inout GraphicsContext, _ shading: GraphicsContext.Shading, boost: Double) {
+            for (i, (slice, _)) in slices.enumerated() where local[i] > 0 {
+                var c = g
+                c.opacity = min(1, local[i] * boost)
+                c.draw(slice)
             }
+            g.blendMode = .sourceAtop
+            g.fill(area, with: shading)
         }
-
-        let gold = Moon.gold
-        // 柔光层
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 2.2))
-            l.stroke(frame, with: .color(gold.opacity(0.55 * min(1, progress * 1.5))), lineWidth: 1.6)
-            l.stroke(flying, with: .color(gold.opacity(0.7)), lineWidth: 2)
+        ctx.drawLayer { wide in
+            wide.addFilter(.blur(radius: 7))
+            wide.opacity = dark ? 0.55 : 0.4
+            wide.drawLayer { g in goldLayer(&g, .color(glowColor), boost: 1) }
         }
-        // 金线本身：细、带一点光泽渐变
-        let shine = GraphicsContext.Shading.linearGradient(
-            Gradient(colors: [gold.opacity(0.95), Color.white.opacity(0.9), gold.opacity(0.95)]),
-            startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: width, y: 40))
-        ctx.stroke(frame, with: shine, lineWidth: 0.6)
-        ctx.stroke(flying, with: .color(gold), lineWidth: 0.9)
+        ctx.drawLayer { near in
+            near.addFilter(.blur(radius: 2.2))
+            near.opacity = dark ? 0.9 : 0.6
+            near.drawLayer { g in goldLayer(&g, .color(glowColor), boost: 1.3) }
+        }
+        // 3. 字形本身：金色墨水
+        ctx.drawLayer { g in goldLayer(&g, ink, boost: 1) }
+        // 4. 正在点亮的字：从皇冠飞来的一缕细光
+        var streaks = Path()
+        for (i, (_, r)) in slices.enumerated() where local[i] > 0 && local[i] < 0.45 {
+            let f = local[i] / 0.45
+            var curve = Path()
+            let target = CGPoint(x: r.midX, y: r.midY)
+            curve.move(to: o)
+            curve.addQuadCurve(to: target, control: CGPoint(x: (o.x + target.x) / 2, y: min(o.y, target.y) - 24))
+            streaks.addPath(curve.trimmedPath(from: max(0, f - 0.18), to: f))
+        }
+        if !streaks.isEmpty {
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: 1.5))
+                l.stroke(streaks, with: .color(glowColor), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            }
+            ctx.stroke(streaks, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: 0.5, lineCap: .round))
+        }
     }
 }
 
@@ -96,6 +114,14 @@ struct SupremeCrown: View {
 extension View {
     /// 至高段落文字：加上金线渲染
     func goldThreads(_ progress: Double) -> some View {
-        textRenderer(GoldThreadRenderer(progress: progress))
+        modifier(GoldThreadsModifier(progress: progress))
+    }
+}
+
+private struct GoldThreadsModifier: ViewModifier {
+    let progress: Double
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.textRenderer(GoldThreadRenderer(progress: progress, dark: scheme == .dark))
     }
 }
