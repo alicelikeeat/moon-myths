@@ -561,23 +561,20 @@ private struct ReaderContent: View {
             .onAppear { for lang in targets { translator(lang).request(p.id, p.text) } }
         }
         .padding(highlight == p.id || supreme ? 12 : 0)
-        .padding(.top, supreme ? 14 : 0)
         .background {
             if supreme {
-                // 至高段落：静止时一枚 Liquid Glass 皇冠；点按后皇冠化作金线，段落浮起一层淡金玻璃
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(woven.contains(p.id) || highlight == p.id ? Glass.regular.tint(Moon.gold.opacity(0.14)) : Glass.clear,
-                                 in: .rect(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Moon.gold.opacity(woven.contains(p.id) ? 0.5 : 0.22), lineWidth: 0.7))
+                // 至高段落：背景中心一轮金色的“太阳”（皇冠为核心）；点按后光芒展开，金光射向每个字
+                ZStack {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(woven.contains(p.id) || highlight == p.id ? Glass.regular.tint(Moon.gold.opacity(0.12)) : Glass.clear,
+                                     in: .rect(cornerRadius: 18, style: .continuous))
+                    SupremeSun(lit: woven.contains(p.id))
+                }
             } else if highlight == p.id {
                 RoundedRectangle(cornerRadius: 16).fill(Color.clear)
                     .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.25)), in: .rect(cornerRadius: 16))
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            if supreme { SupremeCrown(woven: woven.contains(p.id)).padding(6) }
         }
         .contentShape(.rect)
         .simultaneousGesture(TapGesture().onEnded {

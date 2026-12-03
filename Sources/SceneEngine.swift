@@ -452,13 +452,10 @@ struct ParagraphAnimSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .goldThreads(scene.supreme && woven ? 1 : 0)
                             .padding(14)
-                            .padding(.top, scene.supreme ? 12 : 0)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .glassEffect(scene.supreme && woven ? Glass.regular.tint(Moon.gold.opacity(0.14)) : .regular,
+                            .background { if scene.supreme { SupremeSun(lit: woven) } }
+                            .glassEffect(scene.supreme && woven ? Glass.regular.tint(Moon.gold.opacity(0.12)) : .regular,
                                          in: .rect(cornerRadius: 18))
-                            .overlay(alignment: .topTrailing) {
-                                if scene.supreme { SupremeCrown(woven: woven).padding(6) }
-                            }
                             .onTapGesture {
                                 guard scene.supreme else { return }
                                 withAnimation(.easeInOut(duration: woven ? 1.2 : 2.4)) { woven.toggle() }
