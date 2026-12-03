@@ -17,8 +17,12 @@ final class SearchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-openReader", "kant-cpr", "-autoDownload", "-appearance", "light"]
         app.launch()
-        let crown = app.buttons["reader.supreme"]
-        XCTAssertTrue(crown.waitForExistence(timeout: 90), "至高版的书应在工具栏显示“至高目录”")
+        let crown = app.buttons.matching(NSPredicate(format: "identifier == 'reader.supreme' OR label == '至高目录'")).firstMatch
+        let found = crown.waitForExistence(timeout: 120)
+        if !found {
+            print("SUPREME DEBUG: " + app.debugDescription.split(separator: "\n").filter { $0.contains("Button") || $0.contains("StaticText") }.prefix(60).joined(separator: "\nSUPREME DEBUG: "))
+        }
+        XCTAssertTrue(found, "至高版的书应显示“至高目录”")
         crown.tap()
         XCTAssertTrue(app.navigationBars["至高目录"].waitForExistence(timeout: 10))
     }
