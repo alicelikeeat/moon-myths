@@ -27,3 +27,14 @@ final class SearchUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["至高目录"].waitForExistence(timeout: 10))
     }
 }
+
+/// 逐字翻译
+final class GlossUITests: XCTestCase {
+    func testGlossBarAppears() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-openReader", "kant-cpr", "-autoDownload", "-gloss", "-appearance", "light"]
+        app.launch()
+        XCTAssertTrue(app.buttons["gloss.close"].waitForExistence(timeout: 90), "逐字翻译语言条应出现")
+        XCTAssertTrue(app.buttons["拉丁"].exists)
+    }
+}

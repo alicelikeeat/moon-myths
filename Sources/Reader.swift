@@ -313,6 +313,8 @@ private struct ReaderContent: View {
     @State private var basicAnims = false
     @State private var comments: CommentDoc?
     @State private var playing: AnimPlay?
+    @State private var gloss = GlossEngine()
+    @State private var glossOn = ProcessInfo.processInfo.arguments.contains("-gloss")
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
@@ -409,6 +411,10 @@ private struct ReaderContent: View {
                 Button("目录", systemImage: "list.bullet") { sheet = .toc }
                 Button("搜索", systemImage: "magnifyingglass") { sheet = .search }
                 Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
+                Button("逐字翻译", systemImage: glossOn ? "character.bubble.fill" : "character.bubble") {
+                    withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.active = nil } }
+                }
+                .accessibilityIdentifier("reader.gloss")
                 if !supremeItems.isEmpty {
                     Button("至高目录", systemImage: "crown") { sheet = .supreme }
                         .accessibilityIdentifier("reader.supreme")
@@ -423,6 +429,14 @@ private struct ReaderContent: View {
         }
         .translationTask(zh.config) { session in await zh.run(session) }
         .translationTask(en.config) { session in await en.run(session) }
+        .translationTask(gloss.config) { session in await gloss.run(session) }
+        .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
+        .safeAreaInset(edge: .top) {
+            if glossOn {
+                GlossLanguageBar(engine: gloss) { withAnimation(.smooth) { glossOn = false; gloss.active = nil } }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
         .sheet(item: $playing) { a in
             ParagraphAnimSheet(scene: a.scene, text: a.text)
         }
@@ -490,7 +504,11 @@ private struct ReaderContent: View {
                 Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Moon.gold).padding(.top, 4)
             }
             VStack(alignment: .leading, spacing: 8) {
-                if !hideOriginal {
+                if glossOn {
+                    GlossParagraph(para: p.id, text: hideOriginal ? (translator(targets.first ?? "zh").text(for: p.id) ?? p.text) : p.text,
+                                   docLang: hideOriginal && translator(targets.first ?? "zh").text(for: p.id) != nil ? (targets.first ?? "zh") : doc.lang,
+                                   fontSize: fontSize, engine: gloss)
+                } else if !hideOriginal {
                     Text(p.text)
                         .font(.system(size: fontSize, design: .serif))
                         .foregroundStyle(Color.primary.opacity(0.9))
