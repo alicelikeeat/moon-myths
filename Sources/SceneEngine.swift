@@ -23,8 +23,14 @@ struct AnimScene: Codable, Identifiable, Hashable {
     var tier: String? = nil       // "core" 精讲；"plus" 进阶（按句式自动成图）；"basic" 普通
     var score: Int? = nil         // 段落评分 0–100（书内百分位）
     var geo: Bool? = nil          // 几何作图：坐标放在居中的正方形里，保证圆是圆、等长是等长
+    // 至高级段落：形式化公式（随节拍逐段点亮）、数学分析、符号读法
+    var formula: String? = nil
+    var steps: [FormulaStep]? = nil
+    var analysis: String? = nil
+    var symbols: [String: String]? = nil
+    var supreme: Bool { tier == "supreme" }
 
-    var isCore: Bool { tier == nil || tier == "core" }
+    var isCore: Bool { tier == nil || tier == "core" || tier == "supreme" }
     var isPlus: Bool { tier == "plus" }
     var hasEffects: Bool { tier != "basic" }
 
@@ -66,6 +72,7 @@ struct AnimBeat: Codable {
     var set: [String: AnimPatch]? = nil
     var hide: [String]? = nil
     var pulse: [String]? = nil
+    var f: Int? = nil             // 这一拍点亮公式的第几段（默认按节拍顺序）
 }
 
 /// 一个元素在某一拍结束时的状态
@@ -434,6 +441,9 @@ struct ParagraphAnimSheet: View {
                             }
                         }
                         .playbackControls(clock)
+                        if scene.formula != nil || scene.analysis != nil {
+                            ParagraphMathPanel(scene: scene, clock: clock, durations: runtime.durations)
+                        }
                         Text(text)
                             .font(.system(size: 15, design: .serif))
                             .foregroundStyle(Color.primary.opacity(0.75))

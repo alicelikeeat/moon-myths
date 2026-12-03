@@ -37,16 +37,23 @@ def P(id, x, y, r, n=30, color="silver", at=0, label=""):
 def Bar(id, x, y, h, label="", w=0.1, color="silver", at=0):
     return _el("bar", id, x=x, y=y, h=h, w=w, label=label or None, color=color, at=at)
 
-def beat(headline, dur=6.5, set=None, hide=None, pulse=None):
+def beat(headline, dur=6.5, set=None, hide=None, pulse=None, f=None):
     d = {"headline": headline, "dur": dur}
+    if f is not None: d["f"] = f
     if set: d["set"] = set
     if hide: d["hide"] = hide
     if pulse: d["pulse"] = pulse
     return d
 
-def scene(anchor, title, els, beats, caption=None, geo=False):
+def scene(anchor, title, els, beats, caption=None, geo=False, formula=None, steps=None, analysis=None, symbols=None, tier=None):
+    """formula：一行形式化公式；steps：[(公式片段, 说明)]，随节拍逐段点亮；analysis：数学分析；symbols：{符号: "读法｜含义"}"""
     s = {"anchor": anchor, "title": title, "elements": els, "beats": beats}
     if caption: s["caption"] = caption
+    if formula: s["formula"] = formula
+    if steps: s["steps"] = [{"part": a, "note": b} for a, b in steps]
+    if analysis: s["analysis"] = analysis
+    if symbols: s["symbols"] = symbols
+    if tier: s["tier"] = tier
     if geo: s["geo"] = True
     _scenes.append(s)
 
@@ -92,7 +99,14 @@ def save(text_id, fill=True, skip=lambda i, p: False, scored=True, style=None):
                 errors.append(f"{s['title']}：{e['id']} 端点不存在")
             for q in e.get("pts") or []:
                 if q not in ids: errors.append(f"{s['title']}：{e['id']} 顶点 {q} 不存在")
+        if s.get("steps"):
+            flat = s.get("formula", "").replace(" ", "")
+            for st in s["steps"]:
+                if st["part"].replace(" ", "") not in flat:
+                    errors.append(f"{s['title']}：公式片段“{st['part']}”不在公式里")
         for b in s["beats"]:
+            if "f" in b and not 0 <= b["f"] < len(s.get("steps") or []):
+                errors.append(f"{s['title']}：节拍 f={b['f']} 超出公式分段")
             if not 5 <= b["dur"] <= 9:
                 errors.append(f"{s['title']}：节拍时长 {b['dur']}")
             for k in list(b.get("set", {})) + b.get("hide", []) + b.get("pulse", []):
@@ -106,7 +120,8 @@ def save(text_id, fill=True, skip=lambda i, p: False, scored=True, style=None):
         print("\n".join(errors)); sys.exit(1)
     for sc in _scenes:
         sc.setdefault("tier", "core")
-    core = len(_scenes)
+    core = sum(1 for x in _scenes if x["tier"] == "core")
+    sup = sum(1 for x in _scenes if x["tier"] == "supreme")
     lang = doc.get("lang", "zh")
     scores = score_book(paras, lang)
     idx_of = {}
@@ -149,7 +164,7 @@ def save(text_id, fill=True, skip=lambda i, p: False, scored=True, style=None):
     with open(os.path.join(ROOT, "tools", "scores", f"{text_id}.txt"), "w", encoding="utf-8") as fh:
         for x in rep:
             fh.write(f"{x.get('score', 0):3d} {x['tier']:5s} {x['anchor'][:40]}\n")
-    print(f"{text_id}: 精讲 {core} + 进阶 {plus} + 普通 {len(_scenes) - core - plus}，覆盖 {len(used)}/{len(paras)} 段")
+    print(f"{text_id}: 至高 {sup} + 精讲 {core} + 进阶 {plus} + 普通 {len(_scenes) - sup - core - plus}，覆盖 {len(used)}/{len(paras)} 段")
     check_layout("/tmp/anim_check.json")
 
 
