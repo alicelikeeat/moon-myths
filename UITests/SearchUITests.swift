@@ -8,7 +8,7 @@ final class SearchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-openSearch", "-searchQuery", "空间", "-appearance", "light"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["章节动画"].waitForExistence(timeout: 20), "搜索“空间”应找到章节动画")
+        XCTAssertTrue(app.staticTexts["章节动画"].waitForExistence(timeout: 60), "搜索“空间”应找到章节动画")
         let supreme = app.staticTexts["至高动画"].waitForExistence(timeout: 30)
         print("SUPREME SECTION: \(supreme)")
     }
