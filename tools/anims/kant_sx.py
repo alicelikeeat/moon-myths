@@ -9,6 +9,9 @@ def S(en, title, els, beats, cap, formula, steps, analysis, symbols=None, de=Non
     for b in beats:                      # 节拍多于公式分段时，停在最后一段
         if "f" in b and n:
             b["f"] = min(b["f"], n - 1)
+    for e in els:                        # 底部留给题注
+        if e["kind"] == "text" and e.get("y", 0) > 0.88:
+            e["y"] = 0.88
     d = dict(en=en, title=title, els=els, beats=beats, cap=cap, formula=formula, steps=steps,
              analysis=analysis, symbols=symbols)
     if de is not None:

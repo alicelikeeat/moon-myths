@@ -5,5 +5,6 @@ from kant_s1 import S1   # 导论
 from kant_s2 import S2   # 先验感性论
 from kant_s3 import S3   # 先验逻辑导言、概念分析论
 from kant_s4 import S4   # 范畴表考察、先验演绎（上）
+from kant_s5 import S5   # 先验演绎（下）、图型法、原理体系导言
 
-SUPREME = S1 + S2 + S3 + S4
+SUPREME = S1 + S2 + S3 + S4 + S5

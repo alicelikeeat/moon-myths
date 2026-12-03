@@ -11,6 +11,7 @@ from kant_supreme import SUPREME
 _ALIGN = _json.load(open(os.path.join(ROOT, "tools", "align", "kant-en-de.json")))
 _SUP_EN = {s["en"] for s in SUPREME}
 _USED = set()
+_PARAS = [p for s in _json.load(open(os.path.join(ROOT, "texts", f"kant-cpr-{LANG}.json")))["sections"] for p in s["paragraphs"]]
 
 def K(de, en, title, els, beats, cap=None):
     if en in _SUP_EN:                 # 已升级为至高级
@@ -210,7 +211,7 @@ K(1262, 1338, "唯有批判之路尚开", [
 # —— 至高级：逐段手写的动画 + 公式 + 数学分析（按英译段号写，德文按对齐表定位）——
 for s_ in SUPREME:
     idx = s_["en"] if LANG == "en" else s_.get("de", _ALIGN[s_["en"]])
-    if idx is None or idx in _USED:       # 德文段落比英译少，几段英译可能落在同一段德文上
+    if idx is None or idx in _USED or len(_PARAS[idx]) < 40:       # 德文段落比英译少，几段英译可能落在同一段德文上
         continue
     _USED.add(idx)
     scene(idx, s_["title"], s_["els"], s_["beats"], s_.get("cap"), formula=s_.get("formula"), steps=s_.get("steps"),
