@@ -1,3 +1,4 @@
+import Translation
 import SwiftUI
 
 // MARK: - 学者观点（试点：《纯粹理性批判》24 章）
@@ -382,7 +383,12 @@ struct ScholarsView: View {
 // MARK: - 历代注疏（与原文段落对齐；全部为公有领域原文）
 
 struct CommentDoc: Codable {
-    struct Source: Codable { let name: String; let items: [String: String] }
+    struct Source: Codable {
+        let name: String
+        let items: [String: String]
+        var author: String? = nil     // 评注者简介
+        var note: String? = nil       // 来源与对齐方式说明
+    }
     let id: String
     let sources: [Source]
 }
@@ -425,7 +431,15 @@ final class CommentStore {
 
 struct CommentaryBox: View {
     let notes: [(String, String)]   // (来源, 注文)
+    var info: [String: String] = [:]   // 来源 → 评注者简介与说明
     @State private var open = false
+    @State private var translating: String?
+
+    /// 英文注文可以用系统翻译看中文
+    private func isLatin(_ t: String) -> Bool {
+        let letters = t.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        return !letters.isEmpty && letters.filter { $0.isASCII }.count * 10 > letters.count * 8
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -442,12 +456,21 @@ struct CommentaryBox: View {
                 ForEach(notes, id: \.0) { n in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(n.0).font(.caption.weight(.semibold)).foregroundStyle(Moon.gold)
+                        if let i = info[n.0], !i.isEmpty {
+                            Text(i).font(.caption2).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         Text(n.1.replacingOccurrences(of: " ○ ", with: "\n○ "))
                             .font(.system(size: 15, design: .serif))
                             .foregroundStyle(Color.primary.opacity(0.8))
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
+                        if isLatin(n.1) {
+                            Button("译成中文", systemImage: "translate") { translating = n.1 }
+                                .font(.caption.weight(.medium))
+                                .buttonStyle(.glass)
+                        }
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -456,5 +479,7 @@ struct CommentaryBox: View {
                 }
             }
         }
+        .translationPresentation(isPresented: Binding(get: { translating != nil }, set: { if !$0 { translating = nil } }),
+                                 text: translating ?? "")
     }
 }

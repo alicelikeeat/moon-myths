@@ -453,14 +453,16 @@ private struct ReaderContent: View {
                 }
                 if let c = comments {
                     let notes = c.sources.compactMap { s in s.items[String(p.id)].map { (s.name, $0) } }
-                    if !notes.isEmpty { CommentaryBox(notes: notes) }
+                    if !notes.isEmpty {
+                        CommentaryBox(notes: notes, info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a })
+                    }
                 }
                 if let s = anims[p.id] {
                     if s.isCore {
                         Button {
                             playing = AnimPlay(scene: s, text: p.text)
                         } label: {
-                            Label("精讲 · \(s.title)", systemImage: "sparkles")
+                            Label("\(s.supreme ? "至高" : "精讲") · \(s.title)", systemImage: s.supreme ? "crown.fill" : "sparkles")
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
                         }
