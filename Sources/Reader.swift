@@ -84,6 +84,15 @@ final class TextStore {
         }
     }
 
+    /// 只读：不改状态，可在后台线程调用（首页全文搜索用）
+    static func readDoc(_ id: String) -> FullDoc? {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("texts", isDirectory: true).appendingPathComponent("\(id).json")
+        let src = FileManager.default.fileExists(atPath: d.path) ? d : bundled("texts", id)
+        guard let src, let data = try? Data(contentsOf: src) else { return nil }
+        return try? JSONDecoder().decode(FullDoc.self, from: data)
+    }
+
     func isDownloaded(_ id: String) -> Bool {
         FileManager.default.fileExists(atPath: file(id).path) || Self.bundled("texts", id) != nil
     }
@@ -145,6 +154,7 @@ struct BookReaderView: View {
     let book: Book
     var initialText: String? = nil
     var query: String? = nil
+    var paragraph: Int? = nil
     @State private var volume: String = ""
     @AppStorage("readerLang") private var langRaw = PassageLang.original.rawValue
 
@@ -173,7 +183,8 @@ struct BookReaderView: View {
                 if !volume.isEmpty {
                     let plan = readingPlan(lang: lang, origLang: origLang, texts: texts)
                     ReaderView(textId: plan.textId, query: plan.textId == volume ? query : nil,
-                               targets: plan.targets, hideOriginal: plan.hideOriginal)
+                               targets: plan.targets, hideOriginal: plan.hideOriginal,
+                               paragraph: plan.textId == volume ? paragraph : nil)
                         .id("\(plan.textId)|\(langRaw)")
                         .padding(.top, 8)
                 }
@@ -185,7 +196,7 @@ struct BookReaderView: View {
             if volume.isEmpty {
                 let start = initialText ?? texts.first?.id ?? ""
                 volume = originals.contains { $0.id == start } ? start : (originals.first?.id ?? start)
-                if initialText != nil, query != nil { langRaw = PassageLang.original.rawValue }
+                if initialText != nil, query != nil || paragraph != nil { langRaw = PassageLang.original.rawValue }
             }
         }
     }
@@ -215,6 +226,7 @@ struct ReaderView: View {
     var query: String? = nil
     var targets: [String] = []
     var hideOriginal = false
+    var paragraph: Int? = nil
     private var store: TextStore { TextStore.shared }
 
     var body: some View {
@@ -238,7 +250,7 @@ struct ReaderView: View {
     private func content(_ state: TextStore.State) -> some View {
         switch state {
         case .ready(let doc):
-            ReaderContent(doc: doc, query: query, targets: targets, hideOriginal: hideOriginal)
+            ReaderContent(doc: doc, query: query, targets: targets, hideOriginal: hideOriginal, paragraph: paragraph)
         case .downloading:
             VStack(spacing: 14) {
                 ProgressView()
@@ -283,6 +295,7 @@ private struct ReaderContent: View {
     let query: String?
     let targets: [String]
     let hideOriginal: Bool
+    var paragraph: Int? = nil
 
     @State private var zh = Translator(target: "zh")
     @State private var en = Translator(target: "en")
@@ -303,7 +316,11 @@ private struct ReaderContent: View {
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme; var id: String { rawValue } }
+
+    private var supremeItems: [SupremeItem] {
+        anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -313,6 +330,9 @@ private struct ReaderContent: View {
                         .font(.system(size: 26, weight: .semibold, design: .serif))
                         .foregroundStyle(Color.primary)
                     Text(doc.source).font(.caption).foregroundStyle(Color.primary.opacity(0.5))
+                    if !supremeItems.isEmpty {
+                        supremeHeader
+                    }
                     if !targets.isEmpty {
                         let broken = targets.map { translator($0) }.first { $0.failed != nil }
                         VStack(alignment: .leading, spacing: 10) {
@@ -367,7 +387,9 @@ private struct ReaderContent: View {
                 build()
                 bookmarks = ReaderPrefs.bookmarks(doc.id)
                 try? await Task.sleep(for: .milliseconds(150))
-                if let q = query, let hit = firstMatch(q) {
+                if let p = paragraph, p < paras.count {
+                    pendingJump = p
+                } else if let q = query, let hit = firstMatch(q) {
                     pendingJump = hit
                 } else if let last = ReaderPrefs.lastPosition(doc.id), last > 0 {
                     proxy.scrollTo(last, anchor: .top)
@@ -387,6 +409,10 @@ private struct ReaderContent: View {
                 Button("目录", systemImage: "list.bullet") { sheet = .toc }
                 Button("搜索", systemImage: "magnifyingglass") { sheet = .search }
                 Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
+                if !supremeItems.isEmpty {
+                    Button("至高目录", systemImage: "crown") { sheet = .supreme }
+                        .accessibilityIdentifier("reader.supreme")
+                }
                 Menu {
                     Button("放大字号", systemImage: "plus") { fontSize = min(28, fontSize + 1) }
                     Button("缩小字号", systemImage: "minus") { fontSize = max(13, fontSize - 1) }
@@ -405,8 +431,40 @@ private struct ReaderContent: View {
             case .toc: TOCSheet(doc: doc, starts: sectionStart) { jump($0) }
             case .search: SearchSheet(paras: paras) { jump($0) }
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
+            case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
             }
         }
+    }
+
+    /// 至高版的书：页首金色横幅，显示进度，点开至高目录或跳到下一段至高
+    private var supremeHeader: some View {
+        let items = supremeItems
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "crown.fill").foregroundStyle(Moon.gold)
+                    .frame(width: 34, height: 34)
+                    .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.3)), in: .circle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("至高版").font(.system(size: 17, weight: .semibold, design: .serif))
+                    Text("\(items.count) / \(paras.count) 段：手写动画 · 公式 · 数学分析 · 评注")
+                        .font(.caption.monospacedDigit()).foregroundStyle(Color.primary.opacity(0.6))
+                }
+            }
+            ProgressView(value: Double(items.count), total: Double(max(1, paras.count))).tint(Moon.gold)
+            HStack(spacing: 8) {
+                Button { sheet = .supreme } label: { Label("至高目录", systemImage: "list.star") }
+                    .buttonStyle(.glassProminent).tint(Moon.gold.opacity(0.85))
+                if let first = items.first {
+                    Button { jump(first.para) } label: { Label("从第一段至高读起", systemImage: "arrow.down.to.line") }
+                        .buttonStyle(.glass)
+                }
+            }
+            .font(.caption.weight(.semibold))
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.15)), in: .rect(cornerRadius: 20))
+        .accessibilityIdentifier("reader.supremeHeader")
     }
 
     /// 普通动画按钮：点开时才生成
@@ -491,11 +549,19 @@ private struct ReaderContent: View {
             }
             .onAppear { for lang in targets { translator(lang).request(p.id, p.text) } }
         }
-        .padding(highlight == p.id ? 12 : 0)
+        .padding(highlight == p.id || anims[p.id]?.supreme == true ? 12 : 0)
         .background {
             if highlight == p.id {
                 RoundedRectangle(cornerRadius: 16).fill(Color.clear)
                     .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.25)), in: .rect(cornerRadius: 16))
+            } else if anims[p.id]?.supreme == true {
+                // 至高段落：淡金底 + 细金边，左上角一枚小皇冠
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Moon.gold.opacity(0.05))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Moon.gold.opacity(0.35), lineWidth: 0.8))
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "crown.fill").font(.system(size: 10)).foregroundStyle(Moon.gold.opacity(0.7)).padding(7)
+                    }
             }
         }
         .contextMenu {

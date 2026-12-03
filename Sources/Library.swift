@@ -55,6 +55,12 @@ func findBook(_ id: String) -> Book? {
     (library.flatMap(\.books) + thinkerWorks.values.flatMap { $0 }).first { $0.id == id }
 }
 
+private func launchValue(_ key: String) -> String? {
+    let a = ProcessInfo.processInfo.arguments
+    guard let i = a.firstIndex(of: key), i + 1 < a.count else { return nil }
+    return a[i + 1]
+}
+
 private var appVersion: String {
     Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 }
@@ -64,6 +70,7 @@ private var appVersion: String {
 struct HomeView: View {
     @State private var showSettings = false
     @State private var showMyRatings = false
+    @State private var showSearch = ProcessInfo.processInfo.arguments.contains("-openSearch")
     @State private var demoSheet: Thinker?
     @AppStorage("homeStyle") private var style = "tree"
     @AppStorage("home3D") private var home3D = false
@@ -126,11 +133,18 @@ struct HomeView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button("搜索", systemImage: "magnifyingglass") { showSearch = true }
+                        .accessibilityIdentifier("home.search")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("设置", systemImage: "gearshape") { showSettings = true }
                         .accessibilityIdentifier("home.settings")
                 }
             }
             .sheet(isPresented: $showSettings) { AppSettings() }
+            .fullScreenCover(isPresented: $showSearch) {
+                GlobalSearchView(initial: launchValue("-searchQuery") ?? "")
+            }
             .sheet(isPresented: $showMyRatings) { MyRatingsView() }
             .sheet(item: $demoSheet) { FameSheet(thinker: $0) }
             .onAppear {
@@ -222,15 +236,21 @@ private struct PhilosopherSection: View {
 private struct BookRow: View {
     let book: Book
     var body: some View {
+        let supreme = supremeBooks[book.id] != nil
         HStack(spacing: 14) {
-            Image(systemName: "book.closed")
+            Image(systemName: supreme ? "crown.fill" : "book.closed")
                 .font(.title3)
-                .foregroundStyle(Color.primary.opacity(0.9))
+                .foregroundStyle(supreme ? Moon.gold : Color.primary.opacity(0.9))
                 .frame(width: 46, height: 46)
-                .glassEffect(Glass.regular.tint(Color.primary.opacity(0.12)), in: .circle)
+                .glassEffect(Glass.regular.tint(supreme ? Moon.gold.opacity(0.3) : Color.primary.opacity(0.12)), in: .circle)
             VStack(alignment: .leading, spacing: 3) {
                 Text("《\(book.title)》").font(.body.weight(.semibold)).foregroundStyle(Color.primary)
                 HStack(spacing: 6) {
+                    if supreme {
+                        Text("至高版").font(.caption2.weight(.bold)).foregroundStyle(Moon.gold)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Moon.gold.opacity(0.15)))
+                    }
                     Text(book.chapters.isEmpty ? "\(book.year) · 全文" : "\(book.year) · \(book.chapters.count) 章").font(.caption).foregroundStyle(Color.primary.opacity(0.55))
                     if let a = authenticity?.books[book.id] { AuthBadge(score: a.total) }
                 }
@@ -263,6 +283,9 @@ struct BookView: View {
                     Text(book.summary)
                         .font(.subheadline).foregroundStyle(Color.primary.opacity(0.8))
                         .padding(.bottom, 6)
+                    if supremeBooks[book.id] != nil {
+                        SupremeBanner(book: book).padding(.bottom, 4)
+                    }
                     if fullTexts[book.id] != nil {
                         NavigationLink {
                             BookReaderView(book: book)
