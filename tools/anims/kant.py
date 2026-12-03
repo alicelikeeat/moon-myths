@@ -6,9 +6,18 @@ from anim import *
 # 用法：python3 kant.py de|en
 LANG = sys.argv[1] if len(sys.argv) > 1 else "de"
 
+import json as _json
+from kant_supreme import SUPREME
+_ALIGN = _json.load(open(os.path.join(ROOT, "tools", "align", "kant-en-de.json")))
+_SUP_EN = {s["en"] for s in SUPREME}
+_USED = set()
+
 def K(de, en, title, els, beats, cap=None):
+    if en in _SUP_EN:                 # 已升级为至高级
+        return
     idx = de if LANG == "de" else en
     if idx is not None:
+        _USED.add(idx)
         scene(idx, title, els, beats, cap)
 
 # —— 序言与导论 ——
@@ -197,5 +206,14 @@ K(1262, 1338, "唯有批判之路尚开", [
     N("cr", 0.8, 0.4, "批判", "gold", 16, at=2),
     A("a", "dog", "sk", "", "dim", at=1), A("b", "sk", "cr", "", "gold", at=2)],
     [beat("独断的道路"), beat("怀疑的道路"), beat("唯有批判的道路还开着", 7.5, pulse=["cr"])], "Der kritische Weg ist allein noch offen")
+
+# —— 至高级：逐段手写的动画 + 公式 + 数学分析（按英译段号写，德文按对齐表定位）——
+for s_ in SUPREME:
+    idx = s_["en"] if LANG == "en" else s_.get("de", _ALIGN[s_["en"]])
+    if idx is None or idx in _USED:       # 德文段落比英译少，几段英译可能落在同一段德文上
+        continue
+    _USED.add(idx)
+    scene(idx, s_["title"], s_["els"], s_["beats"], s_.get("cap"), formula=s_.get("formula"), steps=s_.get("steps"),
+          analysis=s_.get("analysis"), symbols=s_.get("symbols"), tier="supreme")
 
 save("kant-cpr-de" if LANG == "de" else "kant-cpr-en")
