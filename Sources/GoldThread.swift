@@ -10,8 +10,8 @@ import SwiftUI
 struct GoldThreadRenderer: TextRenderer, Animatable {
     var progress: Double
     var dark = false
-    /// 出发点（皇冠所在处）：x 为排版宽度的比例，y 为点
-    var origin = CGPoint(x: 1, y: -14)
+    /// 出发点：段落中心的“太阳”（x、y 都是排版区域的比例）
+    var origin = CGPoint(x: 0.5, y: 0.5)
 
     var animatableData: Double {
         get { progress }
@@ -36,11 +36,11 @@ struct GoldThreadRenderer: TextRenderer, Animatable {
             bounds = bounds.union(line.typographicBounds.rect)
             for run in line { for slice in run { slices.append((slice, slice.typographicBounds.rect)) } }
         }
-        let o = CGPoint(x: origin.x * bounds.maxX, y: origin.y)
+        let o = CGPoint(x: bounds.minX + origin.x * bounds.width, y: bounds.minY + origin.y * bounds.height)
         let far = slices.map { hypot($0.1.midX - o.x, $0.1.midY - o.y) }.max() ?? 1
         let local: [Double] = slices.map { _, r in
             let d = hypot(r.midX - o.x, r.midY - o.y) / max(1, far)
-            return min(1, max(0, (progress - d * 0.6) / 0.4))
+            return min(1, max(0, (progress - d * 0.62) / 0.38))
         }
         let area = Path(bounds.insetBy(dx: -12, dy: -12))
         let ink = GraphicsContext.Shading.linearGradient(Gradient(colors: inkColors),
@@ -82,7 +82,7 @@ struct GoldThreadRenderer: TextRenderer, Animatable {
             var curve = Path()
             let target = CGPoint(x: r.midX, y: r.midY)
             curve.move(to: o)
-            curve.addQuadCurve(to: target, control: CGPoint(x: (o.x + target.x) / 2, y: min(o.y, target.y) - 24))
+            curve.addLine(to: target)          // 太阳光：从中心沿直线射向每个字
             streaks.addPath(curve.trimmedPath(from: max(0, f - 0.18), to: f))
         }
         if !streaks.isEmpty {
@@ -95,19 +95,65 @@ struct GoldThreadRenderer: TextRenderer, Animatable {
     }
 }
 
-/// 段落右上角的皇冠：Liquid Glass 小圆片；金线展开时缩小、淡去，像是化成了丝线
-struct SupremeCrown: View {
-    let woven: Bool
+/// 至高段落背景中心的“太阳”：静止时是一枚淡淡的金色皇冠和一圈微光；
+/// 点亮时光芒放大、缓缓旋转，金光从中心射向每个字。
+struct SupremeSun: View {
+    let lit: Bool
+    @Environment(\.colorScheme) private var scheme
+    @State private var spin = false
+
     var body: some View {
-        Image(systemName: "crown.fill")
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Moon.gold)
-            .frame(width: 26, height: 26)
-            .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.3)).interactive(), in: .circle)
-            .scaleEffect(woven ? 0.35 : 1)
-            .opacity(woven ? 0 : 1)
-            .blur(radius: woven ? 3 : 0)
-            .accessibilityLabel("至高段落")
+        let dark = scheme == .dark
+        GeometryReader { geo in
+            let r = max(geo.size.width, geo.size.height) * 0.75
+            ZStack {
+                // 光晕
+                Circle()
+                    .fill(RadialGradient(colors: [Color(red: 1, green: 0.84, blue: 0.42).opacity(lit ? (dark ? 0.42 : 0.32) : 0.10),
+                                                  Color(red: 1, green: 0.78, blue: 0.30).opacity(lit ? 0.12 : 0.03), .clear],
+                                         center: .center, startRadius: 0, endRadius: r * (lit ? 0.9 : 0.45)))
+                    .frame(width: r * 2, height: r * 2)
+                // 光芒：细长的楔形，从中心向外渐隐
+                Canvas { ctx, size in
+                    let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let n = 24
+                    for i in 0..<n {
+                        let a = Double(i) / Double(n) * 2 * .pi
+                        let len = r * (i.isMultiple(of: 2) ? 1.0 : 0.62)
+                        let w = (i.isMultiple(of: 2) ? 0.035 : 0.022)
+                        var p = Path()
+                        p.move(to: c)
+                        p.addLine(to: CGPoint(x: c.x + cos(a - w) * len, y: c.y + sin(a - w) * len))
+                        p.addLine(to: CGPoint(x: c.x + cos(a + w) * len, y: c.y + sin(a + w) * len))
+                        p.closeSubpath()
+                        ctx.fill(p, with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.86, blue: 0.5).opacity(dark ? 0.5 : 0.38), .clear]),
+                                                          center: c, startRadius: 6, endRadius: len))
+                    }
+                }
+                .frame(width: r * 2, height: r * 2)
+                .rotationEffect(.degrees(spin ? 360 : 0))
+                .scaleEffect(lit ? 1 : 0.25)
+                .opacity(lit ? 1 : 0)
+                // 皇冠：太阳的核心
+                Image(systemName: "crown.fill")
+                    .font(.system(size: lit ? 34 : 26, weight: .semibold))
+                    .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.55), Color(red: 0.85, green: 0.62, blue: 0.18)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .shadow(color: Color(red: 1, green: 0.8, blue: 0.35).opacity(lit ? 0.9 : 0.4), radius: lit ? 18 : 6)
+                    .opacity(lit ? 0.32 : (dark ? 0.22 : 0.16))
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .allowsHitTesting(false)
+        .onChange(of: lit, initial: true) { _, on in
+            if on {
+                withAnimation(.linear(duration: 90).repeatForever(autoreverses: false)) { spin = true }
+            } else {
+                withAnimation(.easeOut(duration: 0.8)) { spin = false }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
