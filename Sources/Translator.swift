@@ -16,6 +16,8 @@ final class Translator {
     private var textId = ""
     private var source: Locale.Language?
     private var scheduled = false
+    private var online = false
+    private var sourceCode = ""
 
     init(target: String) { self.target = target }
 
@@ -38,6 +40,11 @@ final class Translator {
         needsDownload = false
         config = nil
         if sourceLang == target { return }
+        self.sourceCode = sourceLang
+        if TranslateMode.current == .online {
+            online = true                       // 在线优先：不检查离线语言包
+            return
+        }
         if sourceLang == "la" {
             failed = "Apple 翻译暂不支持拉丁文，这本书只能阅读原文。"
             return
@@ -79,12 +86,46 @@ final class Translator {
     func request(_ id: Int, _ text: String) {
         guard cache[id] == nil, pending[id] == nil else { return }
         pending[id] = text
+        if online {
+            guard !scheduled else { return }
+            scheduled = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(200))
+                scheduled = false
+                await flushOnline()
+            }
+            return
+        }
         guard config != nil, failed == nil, !scheduled else { return }
         scheduled = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
             scheduled = false
             if failed == nil { config?.invalidate() }          // 触发 translationTask 重新运行
+        }
+    }
+
+    /// 在线翻译：每批 8 段；接口都不通时退回 Apple 离线翻译
+    private func flushOnline() async {
+        let tid = textId
+        while !pending.isEmpty, online, textId == tid {
+            let batch = Array(pending.prefix(8))
+            for (id, _) in batch { pending[id] = nil }
+            if let r = await OnlineTranslator.shared.translate(batch.map(\.value), from: sourceCode, to: target), textId == tid {
+                for (i, (id, _)) in batch.enumerated() { cache[id] = r[i] }
+                Self.save(textId, target, cache)
+            } else {
+                for (id, text) in batch { pending[id] = text }
+                online = false
+                if sourceCode == "la" {
+                    failed = "在线翻译暂时连不上，拉丁文没有离线翻译可用。"
+                    return
+                }
+                let src = Self.language(sourceCode, source: true)
+                source = src
+                start()                         // 退回 Apple 离线翻译
+                return
+            }
         }
     }
 

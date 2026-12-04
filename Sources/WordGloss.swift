@@ -240,13 +240,33 @@ final class GlossEngine {
             for w in words { results[key(w.word, lang)] = Gloss(text: w.word, from: lang) }
             return
         }
-        if lang == .la {
-            Task { await latin(words.map(\.word)) }
+        let todo = words.map(\.word).filter { results[key($0, lang)] == nil }
+        if TranslateMode.current == .online {
+            Task { await online(todo, lang) }
             return
         }
-        for w in words where results[key(w.word, lang)] == nil {
-            pending[key(w.word, lang)] = (w.word, lang)
+        if lang == .la {
+            Task { await latin(todo) }
+            return
         }
+        for w in todo { pending[key(w, lang)] = (w, lang) }
+        ensure(lang, target, en: false)
+    }
+
+    /// 在线逐词翻译；拉丁文另外用词典补上词形分析。在线不通时退回离线方式
+    private func online(_ words: [String], _ lang: GlossLang) async {
+        guard !words.isEmpty else { return }
+        let tgt = target
+        if let r = await OnlineTranslator.shared.translate(words, from: lang.rawValue, to: tgt.rawValue), tgt == target {
+            for (w, t) in zip(words, r) {
+                var g = Gloss(text: t, from: lang)
+                if lang == .la { g.grammar = await LatinLexicon.shared.lookup(w).first?.grammar }
+                results[key(w, lang)] = g
+            }
+            return
+        }
+        if lang == .la { await latin(words); return }
+        for w in words { pending[key(w, lang)] = (w, lang) }
         ensure(lang, target, en: false)
     }
 
