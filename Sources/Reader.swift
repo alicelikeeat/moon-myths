@@ -447,7 +447,7 @@ private struct ReaderContent: View {
         }
         .alert("没有找到欧路词典", isPresented: $eudicMissing) { Button("好") {} } message: { Text("请先在 App Store 安装“欧路词典”，再从这里查词。") }
         .sheet(item: $playing) { a in
-            ParagraphAnimSheet(scene: a.scene, text: a.text)
+            ParagraphAnimSheet(scene: a.scene, text: a.text, lang: doc.lang)
         }
         .sheet(item: $sheet) { s in
             switch s {
@@ -601,7 +601,7 @@ private struct ReaderContent: View {
         SelectableText(text: text, size: size, serif: serif, opacity: opacity, lineSpacing: spacing,
                        onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: lang ?? doc.lang,
                                                                               context: sel.count < 30 ? text : nil) },
-                       onEudic: { sel in Task { if !(await openEudic(sel)) { eudicMissing = true } } },
+                       onEudic: { sel in DictPiP.shared.show(sel) },
                        bookmark: (marked ? "移除书签" : "加入书签", {
                            if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
                            ReaderPrefs.setBookmarks(doc.id, bookmarks)

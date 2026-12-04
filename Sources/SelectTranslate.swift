@@ -4,7 +4,7 @@ import Translation
 
 // MARK: - 选中翻译
 // 正文改用可选中的原生文本：长按选词、拖动选择长句或整段，菜单里有“翻译”“欧路词典”“书签”。
-// 翻译结果在一张 Liquid Glass 底部面板里显示，可切换目标语言；单词还会列出词典释义。
+// “欧路词典”在 App 内以画中画小窗打开（DictPiP.swift）。翻译结果在一张 Liquid Glass 底部面板里显示，可切换目标语言；单词还会列出词典释义。
 
 /// 可选中的正文段落（UITextView），选中后菜单带自定义操作
 struct SelectableText: UIViewRepresentable {
@@ -182,7 +182,7 @@ struct TranslatePanel: View {
                     .disabled(result == nil)
                     Spacer()
                     Button("欧路词典", systemImage: "book") {
-                        Task { if !(await openEudic(req.text)) { note = "没有找到欧路词典，请先安装。" } }
+                        DictPiP.shared.show(req.text, lang: ["de", "fr"].contains(source.rawValue) ? source.rawValue : "en")
                     }
                 }
             }

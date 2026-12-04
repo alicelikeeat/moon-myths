@@ -12,6 +12,8 @@ struct ParagraphMathPanel: View {
     let scene: AnimScene
     let clock: PlaybackClock
     let durations: [Double]
+    var onTranslate: (String) -> Void = { _ in }
+    var onEudic: (String) -> Void = { _ in }
 
     private var steps: [FormulaStep] { scene.steps ?? [] }
 
@@ -45,11 +47,8 @@ struct ParagraphMathPanel: View {
                     Label("数学分析", systemImage: "function")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Moon.gold)
-                    Text(a)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.primary.opacity(0.85))
-                        .lineSpacing(5)
-                        .fixedSize(horizontal: false, vertical: true)
+                    SelectableText(text: a, size: 15, serif: false, opacity: 0.85, lineSpacing: 5,
+                                   onTranslate: onTranslate, onEudic: onEudic)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
