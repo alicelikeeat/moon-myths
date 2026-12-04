@@ -103,15 +103,13 @@ actor LatinLexicon {
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d.appendingPathComponent("latin-whitaker.json")
     }
-    private static let remote = URL(string: "https://raw.githubusercontent.com/alicelikeeat/moon-myths/main/dictionaries/latin-whitaker.json")!
 
     private func load() async -> Data_? {
         if let data { return data }
         if let loading { return await loading.value }
         let t = Task<Data_?, Never> {
             var raw = try? Data(contentsOf: Self.file)
-            if raw == nil, let res = try? await URLSession.shared.data(from: Self.remote),
-               (res.1 as? HTTPURLResponse)?.statusCode == 200 {
+            if raw == nil, let res = await Mirror.shared.fetch("dictionaries/latin-whitaker.json"), res.1 == 200 {
                 try? res.0.write(to: Self.file, options: .atomic); raw = res.0
             }
             guard let raw else { return nil }

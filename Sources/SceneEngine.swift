@@ -397,10 +397,9 @@ final class AnimStore {
             docs[id] = doc
         }
         if !fetched.contains(id) {
-            let url = URL(string: "https://raw.githubusercontent.com/alicelikeeat/moon-myths/main/anims/\(id).json")!
             // 用独立任务下载：阅读页刷新导致的任务取消不会让这次下载失败
-            let result = await Task.detached { try? await URLSession.shared.data(from: url) }.value
-            if let res = result, (res.1 as? HTTPURLResponse)?.statusCode == 200,
+            let result = await Task.detached { await Mirror.shared.fetch("anims/\(id).json") }.value
+            if let res = result, res.1 == 200,
                let doc = try? JSONDecoder().decode(AnimDoc.self, from: res.0) {
                 try? res.0.write(to: file(id), options: .atomic)
                 docs[id] = doc

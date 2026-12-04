@@ -37,6 +37,7 @@ struct AppSettings: View {
                 } header: { Text("动画") } footer: {
                     Text("默认用单遍绘制的仿玻璃，流畅省电；打开后圆与方框改用系统原生玻璃，更通透但更耗电，旧机型可能卡顿。动画帧率上限 60 帧，低电量模式 30 帧。")
                 }
+                MirrorSettingsSection()
                 Section("首页") {
                     Toggle(isOn: $home3D) { Label("使用 3D 视图", systemImage: "cube") }
                 }
