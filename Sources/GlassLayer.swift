@@ -166,7 +166,7 @@ struct LiveCanvas: View {
                     // 没在拖动时，镜头缓缓摆动，让人看出纵深
                     let fine = tier != .pro
                     let shot = fine ? beatCamera(clock?.beat, t) : (yaw: 0, pitch: 0, zoom: 0)
-                    let amp = fine ? 0.13 : 0.10
+                    let amp = tier == .supreme ? 0.17 : (fine ? 0.13 : 0.10)
                     let sway = camStart == nil
                         ? Cam3D(yaw: cam.yaw + amp * sin(now * 0.35) + shot.yaw, pitch: cam.pitch + 0.04 * sin(now * 0.27) + shot.pitch,
                                 zoom: cam.zoom * (1 + shot.zoom + (fine ? 0.015 * sin(now * 0.5) : 0)))

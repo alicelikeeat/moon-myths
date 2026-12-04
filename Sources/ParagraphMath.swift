@@ -61,10 +61,23 @@ struct ParagraphMathPanel: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Moon.gold)
                     ForEach(syms, id: \.0) { row in
+                        let ph = phonetic(row.0)
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(row.0).font(.system(size: 17, design: .serif)).frame(minWidth: 30)
                             VStack(alignment: .leading, spacing: 1) {
-                                if !row.1.isEmpty { Text(row.1).font(.caption).foregroundStyle(.secondary) }
+                                if let ph {
+                                    // 英式读法 + 音标，点一下用英音读出来
+                                    Button { SymbolVoice.shared.say(ph.0) } label: {
+                                        HStack(spacing: 5) {
+                                            Text(ph.0).font(.system(size: 13, design: .serif)).italic()
+                                            Text(ph.1).font(.system(size: 13)).foregroundStyle(Moon.gold)
+                                            Image(systemName: "speaker.wave.2.fill").font(.caption2).foregroundStyle(Moon.gold.opacity(0.8))
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("math.phonetic")
+                                }
+                                if !row.1.isEmpty && row.1 != row.0 { Text(row.1).font(.caption).foregroundStyle(.secondary) }
                                 Text(row.2).font(.system(size: 14))
                             }
                         }
@@ -92,6 +105,8 @@ struct ParagraphMathPanel: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            // 精致级数学动画：跟着当前步骤演示主运算符
+            MathMotionStage(part: step.map { steps[$0].part } ?? f, stepID: step ?? -1)
             if !steps.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
