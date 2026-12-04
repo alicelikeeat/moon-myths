@@ -174,6 +174,23 @@ final class GlossEngine {
     /// 当前点开的：段落、句子、被点的词
     var active: (para: Int, sentence: Int, token: Int)?
     private(set) var activeLang: GlossLang = .en
+    /// 底部释义卡：被点的词；几秒没有操作就自动收起（句中逐词译文保留）
+    private(set) var cardWord: String?
+    private var cardTimer: Task<Void, Never>?
+
+    func showCard(_ w: String) {
+        cardWord = w
+        cardTimer?.cancel()
+        cardTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.4)) { self?.cardWord = nil }
+        }
+    }
+    func dismiss() {
+        cardTimer?.cancel()
+        withAnimation(.smooth(duration: 0.4)) { active = nil; cardWord = nil }
+    }
     private(set) var results: [String: Gloss] = [:]
     private(set) var notice: String?
 
@@ -228,13 +245,13 @@ final class GlossEngine {
     /// 点了一个词：整句的词都排进翻译队列
     func open(para: Int, tokens: [GlossToken], tapped: GlossToken, docLang: String) {
         if let a = active, a.para == para, a.token == tapped.id {
-            withAnimation(.smooth(duration: 0.45)) { active = nil }
+            dismiss()
             return
         }
         let words = tokens.filter { $0.sentence == tapped.sentence }
         let lang = detect(words.map(\.text).joined(separator: " "), docLang: docLang)
         activeLang = lang
-        withAnimation(.smooth(duration: 0.5)) { active = (para, tapped.sentence, tapped.id) }
+        withAnimation(.smooth(duration: 0.5)) { active = (para, tapped.sentence, tapped.id); showCard(tapped.word) }
         notice = nil
         if lang == target {
             for w in words { results[key(w.word, lang)] = Gloss(text: w.word, from: lang) }
@@ -259,7 +276,7 @@ final class GlossEngine {
         let tgt = target
         if let r = await OnlineTranslator.shared.translate(words, from: lang.rawValue, to: tgt.rawValue), tgt == target {
             for (w, t) in zip(words, r) {
-                var g = Gloss(text: t, from: lang)
+                var g = Gloss(text: tidy(t, source: w), from: lang)
                 if lang == .la { g.grammar = await LatinLexicon.shared.lookup(w).first?.grammar }
                 results[key(w, lang)] = g
             }
@@ -268,6 +285,15 @@ final class GlossEngine {
         if lang == .la { await latin(words); return }
         for w in words { pending[key(w, lang)] = (w, lang) }
         ensure(lang, target, en: false)
+    }
+
+    /// 单个词的译文：英、法目标语去掉机器翻译加的句首大写（原词本身大写时保留）
+    private func tidy(_ t: String, source: String) -> String {
+        var t = t.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard target == .en || target == .fr, let f = t.first, f.isUppercase,
+              source.first?.isUppercase != true, !(t.count > 1 && t.dropFirst().first?.isUppercase == true) else { return t }
+        t.replaceSubrange(t.startIndex...t.startIndex, with: String(f).lowercased())
+        return t
     }
 
     private func latin(_ words: [String]) async {
@@ -308,7 +334,7 @@ final class GlossEngine {
         let reqs = batch.map { TranslationSession.Request(sourceText: $0.value.word, clientIdentifier: $0.key) }
         do {
             for r in try await session.translations(from: reqs) {
-                if let k = r.clientIdentifier, let b = batch[k] { results[k] = Gloss(text: r.targetText, from: b.lang) }
+                if let k = r.clientIdentifier, let b = batch[k] { results[k] = Gloss(text: tidy(r.targetText, source: b.word), from: b.lang) }
             }
         } catch {
             notice = "需要先在系统中下载对应的离线语言包（只需一次），然后再点一次。"
@@ -372,7 +398,8 @@ struct WordFlow: Layout {
     }
 }
 
-/// 逐词排开的一段正文
+/// 逐词排开的一段正文：被点的那一句，每个词下方依次浮出一行小字译文（行间注），
+/// 被点的词用金色下划线标出。正文里不加玻璃——玻璃只留给浮在上层的控件。
 struct GlossParagraph: View {
     let para: Int
     let text: String
@@ -380,21 +407,17 @@ struct GlossParagraph: View {
     let fontSize: CGFloat
     let engine: GlossEngine
     @State private var tokens: [GlossToken] = []
-    @Namespace private var ns
 
     private var cjk: Bool { docLang == "zh" || docLang == "ja" }
 
     var body: some View {
         let a = engine.active
-        let activeHere = a?.para == para
-        GlassEffectContainer(spacing: 8) {
-            WordFlow(spacing: cjk ? 0 : fontSize * 0.3, lineSpacing: fontSize * 0.45) {
-                ForEach(tokens) { t in
-                    let inSentence = activeHere && a?.sentence == t.sentence
-                    let tapped = activeHere && a?.token == t.id
-                    token(t, inSentence: inSentence, tapped: tapped,
-                          order: t.id - (tokens.first { $0.sentence == t.sentence }?.id ?? t.id))
-                }
+        let here = a?.para == para
+        WordFlow(spacing: cjk ? 0 : fontSize * 0.28, lineSpacing: fontSize * 0.42) {
+            ForEach(tokens) { t in
+                let inSentence = here && a?.sentence == t.sentence
+                token(t, inSentence: inSentence, tapped: here && a?.token == t.id,
+                      order: t.id - (tokens.first { $0.sentence == t.sentence }?.id ?? t.id))
             }
         }
         .task(id: text) { tokens = glossTokens(text) }
@@ -403,107 +426,145 @@ struct GlossParagraph: View {
     @ViewBuilder
     private func token(_ t: GlossToken, inSentence: Bool, tapped: Bool, order: Int) -> some View {
         let g = inSentence ? engine.gloss(t.word, engine.activeLang) : nil
-        VStack(alignment: .leading, spacing: 3) {
-            if tapped {
-                bubble(t, g)
-                    .transition(.scale(scale: 0.4, anchor: .bottomLeading).combined(with: .opacity))
-            }
+        VStack(alignment: .leading, spacing: 1) {
             Text(t.text)
                 .font(.system(size: fontSize, design: .serif))
-                .foregroundStyle(Color.primary.opacity(inSentence ? 1 : 0.9))
-                .padding(.horizontal, inSentence ? 4 : 0)
-                .padding(.vertical, inSentence ? 1 : 0)
-                .background {
-                    if inSentence {
-                        Capsule().fill(.clear)
-                            .glassEffect(tapped ? Glass.regular.tint(Moon.gold.opacity(0.35)).interactive() : Glass.regular.interactive(), in: .capsule)
-                            .glassEffectID("w\(t.id)", in: ns)
-                    }
+                .foregroundStyle(tapped ? Moon.gold : Color.primary.opacity(0.92))
+                .overlay(alignment: .bottom) {
+                    Capsule()
+                        .fill(tapped ? Moon.gold : Moon.gold.opacity(0.35))
+                        .frame(height: tapped ? 1.6 : 0.8)
+                        .offset(y: 2)
+                        .opacity(inSentence ? 1 : 0)
+                        .scaleEffect(x: inSentence ? 1 : 0.2, anchor: .leading)
                 }
             if inSentence {
-                Text(g?.text ?? "…")
-                    .font(.system(size: max(10, fontSize * 0.6), weight: .medium))
-                    .foregroundStyle(tapped ? Moon.gold : Color.primary.opacity(0.7))
+                Text(g?.text ?? "·")
+                    .font(.system(size: max(10, fontSize * 0.56)))
+                    .foregroundStyle(tapped ? Moon.gold : Color.secondary)
                     .lineLimit(1)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .glassEffect(.regular, in: .capsule)
-                    .frame(maxWidth: max(60, fontSize * 7), alignment: .leading)
-                    // 逐字：句中第 n 个词晚 n × 0.07 秒浮出
+                    .frame(maxWidth: max(56, fontSize * 6), alignment: .leading)
+                    .contentTransition(.opacity)
+                    // 逐字：句中第 n 个词晚 n × 0.06 秒浮出
                     .transition(.asymmetric(
-                        insertion: AnyTransition.move(edge: .top).combined(with: .opacity)
-                            .combined(with: .scale(scale: 0.6, anchor: .top))
-                            .animation(.smooth(duration: 0.45).delay(Double(min(order, 40)) * 0.07)),
-                        removal: .opacity))
-                    .animation(.smooth(duration: 0.35), value: g?.text)
+                        insertion: AnyTransition.opacity.combined(with: .offset(y: -6))
+                            .animation(.smooth(duration: 0.4).delay(Double(min(order, 40)) * 0.06)),
+                        removal: .opacity.animation(.easeOut(duration: 0.2))))
+                    .animation(.smooth(duration: 0.3), value: g?.text)
             }
         }
         .contentShape(.rect)
         .onTapGesture { engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang) }
     }
+}
 
-    private func bubble(_ t: GlossToken, _ g: Gloss?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(t.word).font(.system(size: 15, weight: .semibold, design: .serif))
-                Text("\(g?.from.name ?? "…") → \(engine.target.name)")
-                    .font(.caption2).foregroundStyle(.secondary)
+/// 底部浮起的释义卡（唯一一块玻璃）：词、语言方向、译文、拉丁文词形；6 秒后自动收起
+struct GlossCard: View {
+    let engine: GlossEngine
+
+    var body: some View {
+        if let w = engine.cardWord {
+            let g = engine.gloss(w, engine.activeLang)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(w).font(.system(size: 17, weight: .semibold, design: .serif))
+                        Text("\(engine.activeLang.name) → \(engine.target.name)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Text(g?.text ?? "翻译中…")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Moon.gold)
+                        .contentTransition(.opacity)
+                        .animation(.smooth, value: g?.text)
+                    if let gr = g?.grammar { Text(gr).font(.caption).foregroundStyle(.secondary) }
+                    if let n = engine.notice { Text(n).font(.caption2).foregroundStyle(.orange) }
+                }
+                Spacer(minLength: 0)
+                Button { engine.dismiss() } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)) }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
             }
-            Text(g?.text ?? "翻译中…")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Moon.gold)
-                .contentTransition(.opacity)
-            if let gr = g?.grammar {
-                Text(gr).font(.caption2).foregroundStyle(Color.primary.opacity(0.65))
-            }
-            if let n = engine.notice {
-                Text(n).font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            .padding(.horizontal, 14)
+            .padding(.bottom, 6)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityIdentifier("gloss.card")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: 260, alignment: .leading)
-        .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.12)), in: .rect(cornerRadius: 16))
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// 阅读页顶部的语言条：原文语言 → 译为
+/// 顶部语言选择：平时收成一枚小胶囊“自动 → 英”，点开展开成选择卡；选好或点了词后自动收起
 struct GlossLanguageBar: View {
     @Bindable var engine: GlossEngine
     let close: () -> Void
+    @State private var open = false
+    @State private var collapse: Task<Void, Never>?
+    @Namespace private var ns
 
     var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("逐字翻译：点任意一个词", systemImage: "character.bubble")
-                        .font(.caption.weight(.semibold))
-                    Spacer()
-                    Button("关闭", systemImage: "xmark", action: close)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.glass)
-                        .accessibilityIdentifier("gloss.close")
-                }
-                row("原文", GlossLang.allCases, $engine.source)
-                row("译为", GlossLang.targets, $engine.target)
+        GlassEffectContainer(spacing: 12) {
+            HStack {
+                Spacer(minLength: 0)
+                if open { card } else { pill }
             }
-            .padding(12)
-            .glassEffect(.regular, in: .rect(cornerRadius: 20))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
+        .padding(.top, 2)
+        .onChange(of: engine.active?.token) { _, v in if v != nil, open { withAnimation(.smooth) { open = false } } }
         .accessibilityIdentifier("gloss.bar")
     }
 
+    private var pill: some View {
+        HStack(spacing: 0) {
+            Button { withAnimation(.smooth(duration: 0.35)) { open = true } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "character.bubble")
+                    Text("\(engine.source.label) → \(engine.target.label)").font(.footnote.weight(.semibold))
+                }
+                .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
+            }
+            .accessibilityIdentifier("gloss.pill")
+            Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.bold)).padding(.trailing, 12).padding(.leading, 4).padding(.vertical, 9) }
+                .accessibilityIdentifier("gloss.close")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.primary)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffectID("gloss", in: ns)
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            row("原文", GlossLang.allCases, $engine.source)
+            row("译为", GlossLang.targets, $engine.target)
+            Text("点正文里任意一个词，这一句会逐词显示译文").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .glassEffectID("gloss", in: ns)
+    }
+
     private func row(_ title: String, _ options: [GlossLang], _ sel: Binding<GlossLang>) -> some View {
-        HStack(spacing: 6) {
-            Text(title).font(.caption2).foregroundStyle(.secondary).frame(width: 28, alignment: .leading)
+        HStack(spacing: 4) {
+            Text(title).font(.caption2).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
             ForEach(options) { o in
-                Button(o.label) { withAnimation(.smooth) { sel.wrappedValue = o } }
-                    .font(.caption.weight(sel.wrappedValue == o ? .bold : .regular))
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 9).padding(.vertical, 5)
-                    .glassEffect(sel.wrappedValue == o ? Glass.regular.tint(Moon.gold.opacity(0.35)).interactive() : Glass.regular.interactive(), in: .capsule)
+                let on = sel.wrappedValue == o
+                Button(o.label) {
+                    withAnimation(.smooth) { sel.wrappedValue = o }
+                    collapse?.cancel()
+                    collapse = Task {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.smooth(duration: 0.35)) { open = false }
+                    }
+                }
+                .font(.footnote.weight(on ? .semibold : .regular))
+                .foregroundStyle(on ? Moon.gold : Color.primary)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(on ? Moon.gold.opacity(0.16) : .clear))
+                .buttonStyle(.plain)
             }
         }
     }
