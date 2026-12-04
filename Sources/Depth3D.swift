@@ -186,6 +186,24 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
                                              center: CGPoint(x: W / 2, y: H / 2), startRadius: 0, endRadius: max(W, H) * 0.75))
     }
 
+    // 0'. 至高：缓缓转动的体积光束
+    if tier == .supreme {
+        let src = CGPoint(x: -W * 0.05, y: -H * 0.12)
+        for i in 0..<4 {
+            let fi = Double(i)
+            let a = 0.55 + fi * 0.22 + 0.05 * sin(t * 0.21 + fi * 1.7) + cam.yaw * 0.3
+            let wdt = 0.07 + 0.02 * sin(t * 0.33 + fi)
+            let L = max(W, H) * 1.6
+            var beam = Path()
+            beam.move(to: src)
+            beam.addLine(to: CGPoint(x: src.x + cos(a - wdt) * L, y: src.y + sin(a - wdt) * L))
+            beam.addLine(to: CGPoint(x: src.x + cos(a + wdt) * L, y: src.y + sin(a + wdt) * L))
+            beam.closeSubpath()
+            ctx.fill(beam, with: .radialGradient(Gradient(colors: [Moon.gold.opacity(0.10 + 0.04 * sin(t * 0.5 + fi)), Color.white.opacity(0.03), .clear]),
+                                                 center: src, startRadius: 0, endRadius: L * 0.75))
+        }
+    }
+
     // 1. 背板：一块有网格的玻璃底板
     let back = [CGPoint(x: -20, y: -10), CGPoint(x: W + 20, y: -10), CGPoint(x: W + 20, y: H + 10), CGPoint(x: -20, y: H + 10)]
         .map { P($0.x, $0.y, backZ).0 }
@@ -307,6 +325,37 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
         }
     }
 
+    // 3'. 至高：沿每条实线流动的光脉冲；球体在背板上投下闪动的焦散光斑
+    if tier == .supreme {
+        var k = 0
+        for pr in prims {
+            switch pr {
+            case .line(let x1, let y1, let x2, let y2, let c, let w, let dash) where dash.isEmpty && w >= 1:
+                k += 1
+                let len = hypot(x2 - x1, y2 - y1)
+                guard len > 30 else { continue }
+                for j in 0..<2 {
+                    let q = fract(t * (60 / len) * 0.55 + Double(k) * 0.37 + Double(j) * 0.5)
+                    let (p, sc, _) = P(x1 + (x2 - x1) * q, y1 + (y2 - y1) * q, 1)
+                    let r = (3.2 + w) * sc
+                    let fade = sin(q * .pi)
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - r * 2.4, y: p.y - r * 2.4, width: r * 4.8, height: r * 4.8)),
+                             with: .radialGradient(Gradient(colors: [Color.white.opacity(0.9 * fade * alphaOf(c)), c.opacity(0.45 * fade), .clear]),
+                                                   center: p, startRadius: 0, endRadius: r * 2.4))
+                }
+            case .dot(let x, let y, let r, let c) where r >= 4.5:
+                let (p, sc, _) = P(x + 14, y + 18, backZ)
+                let pulse = 0.5 + 0.5 * sin(t * 1.3 + x * 0.05)
+                let rr = r * 1.6 * sc
+                ctx.stroke(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr * 0.6, width: rr * 2, height: rr * 1.2)),
+                           with: .color(Moon.gold.opacity(0.18 + 0.18 * pulse)), lineWidth: 1.2)
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr * 0.5, y: p.y - rr * 0.3, width: rr, height: rr * 0.6)),
+                         with: .radialGradient(Gradient(colors: [c.opacity(0.22 * pulse), .clear]), center: p, startRadius: 0, endRadius: rr * 0.6))
+            default: break
+            }
+        }
+    }
+
     // 4. 立体图元：玻璃球、玻璃板，按远近排序
     var solids: [(Double, Prim)] = []
     for pr in prims {
@@ -341,6 +390,21 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
                                                                        center: CGPoint(x: bounce.midX, y: bounce.midY), startRadius: 0, endRadius: rr * 0.5))
                 let sp = CGPoint(x: p.x + rr * 0.42, y: p.y + rr * 0.22)
                 ctx.fill(Path(ellipseIn: CGRect(x: sp.x - rr * 0.07, y: sp.y - rr * 0.07, width: rr * 0.14, height: rr * 0.14)), with: .color(Color.white.opacity(0.7)))
+            }
+            if tier == .supreme {
+                // 色散边缘：一圈金、一圈蓝，微微错开
+                ctx.stroke(Path(ellipseIn: rect.offsetBy(dx: -0.8, dy: -0.5).insetBy(dx: -1.2, dy: -1.2)), with: .color(Moon.gold.opacity(0.45)), lineWidth: 0.8)
+                ctx.stroke(Path(ellipseIn: rect.offsetBy(dx: 0.8, dy: 0.5).insetBy(dx: -1.2, dy: -1.2)), with: .color(Color.blue.opacity(0.25)), lineWidth: 0.8)
+                // 三颗绕行的微光，前后交替，带出纵深
+                for j in 0..<3 {
+                    let a = t * (0.9 + Double(j) * 0.25) + Double(j) * 2.1 + x * 0.01
+                    let o = CGPoint(x: p.x + cos(a) * rr * 1.55, y: p.y + sin(a) * rr * 0.55)
+                    let front = sin(a) > 0
+                    let sr = (front ? 1.9 : 1.2) * s
+                    ctx.fill(Path(ellipseIn: CGRect(x: o.x - sr * 2, y: o.y - sr * 2, width: sr * 4, height: sr * 4)),
+                             with: .radialGradient(Gradient(colors: [Color.white.opacity(front ? 0.95 : 0.35), Moon.gold.opacity(front ? 0.5 : 0.15), .clear]),
+                                                   center: o, startRadius: 0, endRadius: sr * 2))
+                }
             }
             cache?.nodes.append(p)
         case .box(let x, let y, let w, let h, let c, let fill):
