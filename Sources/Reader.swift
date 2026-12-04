@@ -313,6 +313,8 @@ private struct ReaderContent: View {
     @State private var comments: CommentDoc?
     @State private var playing: AnimPlay?
     @State private var gloss = GlossEngine()
+    @State private var translateReq: TranslateRequest?
+    @State private var eudicMissing = false
     @State private var glossOn = ProcessInfo.processInfo.arguments.contains("-gloss")
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
@@ -439,6 +441,11 @@ private struct ReaderContent: View {
         .safeAreaInset(edge: .bottom) {
             if glossOn { GlossCard(engine: gloss) }
         }
+        .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .onChange(of: gloss.detailRequest?.id) { _, _ in
+            if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
+        }
+        .alert("没有找到欧路词典", isPresented: $eudicMissing) { Button("好") {} } message: { Text("请先在 App Store 安装“欧路词典”，再从这里查词。") }
         .sheet(item: $playing) { a in
             ParagraphAnimSheet(scene: a.scene, text: a.text)
         }
@@ -511,23 +518,22 @@ private struct ReaderContent: View {
                                    docLang: hideOriginal && translator(targets.first ?? "zh").text(for: p.id) != nil ? (targets.first ?? "zh") : doc.lang,
                                    fontSize: fontSize, engine: gloss)
                 } else if !hideOriginal {
-                    Text(p.text)
-                        .font(.system(size: fontSize, design: .serif))
-                        .foregroundStyle(Color.primary.opacity(0.9))
-                        .lineSpacing(fontSize * 0.35)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                    selectable(p.text, p: p, marked: marked, size: fontSize, serif: true, opacity: 0.9, spacing: fontSize * 0.35)
                 }
                 ForEach(targets, id: \.self) { lang in
                     let t = translator(lang).text(for: p.id)
                     let off = translator(lang).failed != nil
                     if !(t == nil && off && !hideOriginal) {
-                    Text(t ?? (hideOriginal ? p.text : "翻译中…"))
-                        .font(.system(size: hideOriginal ? fontSize : fontSize - 2, design: lang == "zh" ? .default : .serif))
-                        .foregroundStyle(Color.primary.opacity(t == nil ? 0.35 : (hideOriginal ? 0.9 : 0.65)))
-                        .lineSpacing(fontSize * 0.3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        if let t, !glossOn || !hideOriginal {
+                            selectable(t, p: p, marked: marked, size: hideOriginal ? fontSize : fontSize - 2, serif: lang != "zh",
+                                       opacity: hideOriginal ? 0.9 : 0.65, spacing: fontSize * 0.3, lang: lang)
+                        } else if t == nil {
+                            Text(hideOriginal ? p.text : "翻译中…")
+                                .font(.system(size: hideOriginal ? fontSize : fontSize - 2, design: lang == "zh" ? .default : .serif))
+                                .foregroundStyle(Color.primary.opacity(0.35))
+                                .lineSpacing(fontSize * 0.3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 if let c = comments {
@@ -587,13 +593,19 @@ private struct ReaderContent: View {
                     .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.25)), in: .rect(cornerRadius: 16))
             }
         }
-        .contextMenu {
-            Button(marked ? "移除书签" : "加入书签", systemImage: marked ? "bookmark.slash" : "bookmark") {
-                if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
-                ReaderPrefs.setBookmarks(doc.id, bookmarks)
-            }
-            Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = p.text }
-        }
+    }
+
+    /// 可选中的正文：长按选词、拖动选长句；菜单里有翻译、欧路词典、书签
+    private func selectable(_ text: String, p: Para, marked: Bool, size: CGFloat, serif: Bool, opacity: CGFloat,
+                            spacing: CGFloat, lang: String? = nil) -> some View {
+        SelectableText(text: text, size: size, serif: serif, opacity: opacity, lineSpacing: spacing,
+                       onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: lang ?? doc.lang,
+                                                                              context: sel.count < 30 ? text : nil) },
+                       onEudic: { sel in Task { if !(await openEudic(sel)) { eudicMissing = true } } },
+                       bookmark: (marked ? "移除书签" : "加入书签", {
+                           if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
+                           ReaderPrefs.setBookmarks(doc.id, bookmarks)
+                       }))
     }
 
     private func build() {
