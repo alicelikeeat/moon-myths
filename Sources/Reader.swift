@@ -100,10 +100,9 @@ final class TextStore {
     @MainActor
     func download(_ id: String) async {
         states[id] = .downloading
-        let url = URL(string: "https://raw.githubusercontent.com/alicelikeeat/moon-myths/main/texts/\(id).json")!
         do {
-            let (data, resp) = try await URLSession.shared.data(from: url)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            guard let res = await Mirror.shared.fetch("texts/\(id).json"), res.1 == 200 else { throw URLError(.badServerResponse) }
+            let data = res.0
             let doc = try JSONDecoder().decode(FullDoc.self, from: data)
             try data.write(to: file(id), options: .atomic)
             states[id] = .ready(doc)

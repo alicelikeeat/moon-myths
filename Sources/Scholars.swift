@@ -414,14 +414,13 @@ final class CommentStore {
             docs[id] = doc
         }
         if !fetched.contains(id) {
-            let url = URL(string: "https://raw.githubusercontent.com/alicelikeeat/moon-myths/main/comments/\(id).json")!
-            let result = await Task.detached { try? await URLSession.shared.data(from: url) }.value
-            if let res = result, (res.1 as? HTTPURLResponse)?.statusCode == 200,
+            let result = await Task.detached { await Mirror.shared.fetch("comments/\(id).json") }.value
+            if let res = result, res.1 == 200,
                let doc = try? JSONDecoder().decode(CommentDoc.self, from: res.0) {
                 try? res.0.write(to: file, options: .atomic)
                 docs[id] = doc
                 fetched.insert(id)
-            } else if (result?.1 as? HTTPURLResponse)?.statusCode == 404 {
+            } else if result?.1 == 404 {
                 fetched.insert(id)          // 这本书没有注疏
             }
         }

@@ -1,0 +1,19 @@
+name: Purge jsDelivr cache
+# 推送到 main 后，刷新 jsDelivr 上改动过的数据文件，让 App 的 CDN 线路马上拿到新版本
+on:
+  push:
+    branches: [main]
+    paths: ["anims/**", "texts/**", "comments/**", "dictionaries/**", "VERSION"]
+permissions: { contents: read }
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - run: |
+          git diff --name-only HEAD~1 HEAD -- anims texts comments dictionaries VERSION | while read f; do
+            for host in purge.jsdelivr.net; do
+              curl -s -o /dev/null -w "%{http_code} $f\n" "https://$host/gh/${{ github.repository }}@main/$f" || true
+            done
+          done
