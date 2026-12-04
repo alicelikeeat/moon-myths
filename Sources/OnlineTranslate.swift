@@ -139,7 +139,16 @@ actor OnlineTranslator {
 /// 设置页：翻译方式
 struct TranslateSettingsSection: View {
     @AppStorage("translateMode") private var mode = "online"
+    @AppStorage("eudicSystem") private var eudicSystem = true
     var body: some View {
+        Section {
+            Toggle("欧路词典走系统翻译（不跳转）", isOn: $eudicSystem)
+            if let u = URL(string: UIApplication.openDefaultApplicationsSettingsURLString) {
+                Link("把欧路词典设为默认翻译 App", destination: u)
+            }
+        } header: { Text("欧路词典") } footer: {
+            Text("在 iPhone 设置 › App › 默认 App › 翻译 里选“欧路词典”后，选中文字点“欧路词典”，欧路自己的翻译界面会直接浮在 Pure 里，用的是你手机上的欧路 App，不会跳走。关掉此开关则改用 App 内的网页词典小窗。")
+        }
         Section {
             Picker("翻译方式", selection: $mode) {
                 ForEach(TranslateMode.allCases) { m in Text(m.title).tag(m.rawValue) }
