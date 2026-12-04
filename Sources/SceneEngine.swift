@@ -415,13 +415,18 @@ final class AnimStore {
 struct ParagraphAnimSheet: View {
     let scene: AnimScene
     let text: String
+    var lang: String = "en"
     @State private var clock = PlaybackClock()
     @State private var runtime: SceneRuntime
+    @State private var gloss = GlossEngine()
+    @State private var translateReq: TranslateRequest?
+    @State private var eudicMissing = false
     @Environment(\.dismiss) private var dismiss
 
-    init(scene: AnimScene, text: String) {
+    init(scene: AnimScene, text: String, lang: String = "en") {
         self.scene = scene
         self.text = text
+        self.lang = lang
         _runtime = State(initialValue: SceneRuntime(scene))
     }
 
@@ -441,20 +446,31 @@ struct ParagraphAnimSheet: View {
                         }
                         .playbackControls(clock)
                         if scene.formula != nil || scene.analysis != nil {
-                            ParagraphMathPanel(scene: scene, clock: clock, durations: runtime.durations)
+                            ParagraphMathPanel(scene: scene, clock: clock, durations: runtime.durations,
+                                               onTranslate: { translateReq = TranslateRequest(text: $0, docLang: "zh") },
+                                               onEudic: eudic)
                         }
-                        Text(text)
-                            .font(.system(size: 15, design: .serif))
-                            .foregroundStyle(Color.primary.opacity(0.75))
-                            .lineSpacing(5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(14)
-                            .padding(.top, scene.supreme ? 12 : 0)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 18))
-                            .overlay(alignment: .topTrailing) {
-                                if scene.supreme { SupremeCrown().padding(6) }
+                        VStack(alignment: .leading, spacing: 12) {
+                            // 原文可选中：长按选词、拖动选长句，菜单里有翻译、欧路词典
+                            SelectableText(text: text, size: 15, opacity: 0.75, lineSpacing: 5,
+                                           onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: lang,
+                                                                                                 context: sel.count < 30 ? text : nil) },
+                                           onEudic: eudic)
+                            Button {
+                                translateReq = TranslateRequest(text: text, docLang: lang)
+                            } label: {
+                                Label("翻译整段", systemImage: "character.bubble").font(.caption.weight(.semibold))
                             }
+                            .buttonStyle(.glass)
+                            .accessibilityIdentifier("anim.translate")
+                        }
+                        .padding(14)
+                        .padding(.top, scene.supreme ? 12 : 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                        .overlay(alignment: .topTrailing) {
+                            if scene.supreme { SupremeCrown().padding(6) }
+                        }
                     }
                     .padding(20)
                 }
@@ -466,7 +482,11 @@ struct ParagraphAnimSheet: View {
                 }
             }
         }
+        .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .alert("没有找到欧路词典", isPresented: $eudicMissing) { Button("好") {} } message: { Text("请先在 App Store 安装“欧路词典”，再从这里查词。") }
     }
+
+    private func eudic(_ s: String) { DictPiP.shared.show(s) }
 }
 
 // MARK: - 截图用：九宫格预览（`-animGrid <全文 id> -animPage k -animBeat b`）
