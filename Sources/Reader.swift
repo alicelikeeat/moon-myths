@@ -411,7 +411,7 @@ private struct ReaderContent: View {
                 Button("搜索", systemImage: "magnifyingglass") { sheet = .search }
                 Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
                 Button("逐字翻译", systemImage: glossOn ? "character.bubble.fill" : "character.bubble") {
-                    withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.active = nil } }
+                    withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.dismiss() } }
                 }
                 .accessibilityIdentifier("reader.gloss")
                 if !supremeItems.isEmpty {
@@ -432,9 +432,12 @@ private struct ReaderContent: View {
         .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
         .safeAreaInset(edge: .top) {
             if glossOn {
-                GlossLanguageBar(engine: gloss) { withAnimation(.smooth) { glossOn = false; gloss.active = nil } }
+                GlossLanguageBar(engine: gloss) { withAnimation(.smooth) { glossOn = false; gloss.dismiss() } }
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if glossOn { GlossCard(engine: gloss) }
         }
         .sheet(item: $playing) { a in
             ParagraphAnimSheet(scene: a.scene, text: a.text)

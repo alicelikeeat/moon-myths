@@ -35,6 +35,7 @@ final class GlossUITests: XCTestCase {
         app.launchArguments = ["-openReader", "kant-cpr", "-autoDownload", "-gloss", "-appearance", "light"]
         app.launch()
         XCTAssertTrue(app.buttons["gloss.close"].waitForExistence(timeout: 90), "逐字翻译语言条应出现")
-        XCTAssertTrue(app.buttons["拉丁"].exists)
+        app.buttons["gloss.pill"].tap()
+        XCTAssertTrue(app.buttons["拉丁"].waitForExistence(timeout: 5))
     }
 }
