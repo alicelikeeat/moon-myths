@@ -431,10 +431,20 @@ final class CommentStore {
 struct CommentaryBox: View {
     let notes: [(String, String)]   // (来源, 注文)
     var info: [String: String] = [:]   // 来源 → 评注者简介与说明
+    /// 逐字翻译开着时，注文也能点词看释义
+    var gloss: GlossEngine? = nil
+    var glossOn = false
+    var para = 0
+    /// 选中文字后的“翻译”“欧路词典”
+    var onTranslate: (String) -> Void = { _ in }
+    var onEudic: (String) -> Void = { _ in }
     @State private var open = false
     @State private var translating: String?
+    @State private var shown: Set<String> = []          // 已展开中文译文的来源
+    @State private var zh: [String: String] = [:]       // 来源 → 中文译文
+    @State private var loading: Set<String> = []
 
-    /// 英文注文可以用系统翻译看中文
+    /// 英文注文可以译成中文
     private func isLatin(_ t: String) -> Bool {
         let letters = t.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         return !letters.isEmpty && letters.filter { $0.isASCII }.count * 10 > letters.count * 8
@@ -452,23 +462,51 @@ struct CommentaryBox: View {
             }
             .buttonStyle(.glass)
             if open {
-                ForEach(notes, id: \.0) { n in
+                ForEach(Array(notes.enumerated()), id: \.offset) { idx, n in
+                    let body = n.1.replacingOccurrences(of: " ○ ", with: "\n○ ")
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(n.0).font(.caption.weight(.semibold)).foregroundStyle(Moon.gold)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(n.0).font(.caption.weight(.semibold)).foregroundStyle(Moon.gold)
+                            Spacer(minLength: 6)
+                            if isLatin(n.1) {
+                                // 译成中文：放在标题行，避免被底部工具栏挡住
+                                Button {
+                                    toggle(n.0, body)
+                                } label: {
+                                    Label(shown.contains(n.0) ? "收起译文" : "译成中文",
+                                          systemImage: loading.contains(n.0) ? "ellipsis" : "translate")
+                                        .font(.caption2.weight(.medium))
+                                }
+                                .buttonStyle(.glass)
+                                .accessibilityIdentifier("comment.translate")
+                            }
+                        }
                         if let i = info[n.0], !i.isEmpty {
                             Text(i).font(.caption2).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(n.1.replacingOccurrences(of: " ○ ", with: "\n○ "))
-                            .font(.system(size: 15, design: .serif))
-                            .foregroundStyle(Color.primary.opacity(0.8))
-                            .lineSpacing(4)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                        if isLatin(n.1) {
-                            Button("译成中文", systemImage: "translate") { translating = n.1 }
-                                .font(.caption.weight(.medium))
-                                .buttonStyle(.glass)
+                        if glossOn, let gloss {
+                            // 逐字翻译：点任意词看释义，长按看详解
+                            GlossParagraph(para: -(para * 10 + idx + 1), text: body, docLang: isLatin(n.1) ? "en" : "zh",
+                                           fontSize: 15, engine: gloss)
+                        } else {
+                            // 可选中：长按选词、拖动选长句，菜单里有翻译、欧路词典
+                            SelectableText(text: body, size: 15, opacity: 0.8, lineSpacing: 4,
+                                           onTranslate: onTranslate, onEudic: onEudic)
+                        }
+                        if shown.contains(n.0) {
+                            Group {
+                                if let t = zh[n.0] {
+                                    SelectableText(text: t, size: 15, serif: false, opacity: 0.85, lineSpacing: 5,
+                                                   onTranslate: onTranslate, onEudic: onEudic)
+                                } else {
+                                    Text("翻译中…").font(.callout).foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassEffect(.regular.tint(Moon.gold.opacity(0.08)), in: .rect(cornerRadius: 12))
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
                     .padding(12)
@@ -480,5 +518,48 @@ struct CommentaryBox: View {
         }
         .translationPresentation(isPresented: Binding(get: { translating != nil }, set: { if !$0 { translating = nil } }),
                                  text: translating ?? "")
+    }
+
+    /// 在注文下方展开中文译文（在线翻译，按句分段；失败时退回系统翻译面板）
+    private func toggle(_ key: String, _ text: String) {
+        if shown.contains(key) { withAnimation(.snappy) { _ = shown.remove(key) }; return }
+        withAnimation(.snappy) { _ = shown.insert(key) }
+        guard zh[key] == nil, !loading.contains(key) else { return }
+        loading.insert(key)
+        Task {
+            // 先按换行分段，再把过长的段按句切开（免费接口对单条长度有限制）
+            var pieces: [(Int, String)] = []
+            let parts = text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            for (pi, part) in parts.enumerated() {
+                var cur = ""
+                for sentence in part.split(separator: ". ", omittingEmptySubsequences: false).map(String.init) {
+                    let add = cur.isEmpty ? sentence : cur + ". " + sentence
+                    if add.count > 1200, !cur.isEmpty { pieces.append((pi, cur + ".")); cur = sentence } else { cur = add }
+                }
+                if !cur.isEmpty { pieces.append((pi, cur)) }
+            }
+            var done: [String] = []
+            var i = 0
+            while i < pieces.count {
+                let chunk = pieces[i..<min(i + 6, pieces.count)].map(\.1)
+                guard let r = await OnlineTranslator.shared.translate(chunk, from: "en", to: "zh"), r.count == chunk.count else {
+                    done = []; break
+                }
+                done += r
+                i += 6
+            }
+            var out: [String] = []
+            if done.count == pieces.count {
+                out = Array(repeating: "", count: parts.count)
+                for (k, pc) in pieces.enumerated() { out[pc.0] += done[k] }
+            }
+            loading.remove(key)
+            if out.isEmpty {
+                withAnimation(.snappy) { _ = shown.remove(key) }
+                translating = text
+            } else {
+                withAnimation(.smooth) { zh[key] = out.joined(separator: "\n") }
+            }
+        }
     }
 }
