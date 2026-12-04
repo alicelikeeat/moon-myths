@@ -15,6 +15,10 @@ on:
         description: "离线版：把全部全文和动画打包进 App（不用下载）"
         type: boolean
         default: false
+      xcode:
+        description: "附带 Xcode 工程包（默认只在大版本 x.0 附带）"
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -45,6 +49,8 @@ jobs:
             if [ "$(printf '%s\n%s\n' "$VER" "$BASE" | sort -V | tail -1)" = "$BASE" ] && [ "$BASE" != "$VER" ]; then VER="$BASE"; fi
           fi
           echo "VER=$VER" >> "$GITHUB_ENV"
+          # Xcode 工程包只在大版本（x.0）或手动勾选时附带
+          if [ "${VER##*.}" = "0" ] || [ "${{ inputs.xcode }}" = "true" ]; then echo "XCODE=1" >> "$GITHUB_ENV"; fi
           echo "LAST=$LAST" >> "$GITHUB_ENV"
           echo "Releasing v$VER (build ${{ github.run_number }})"
 
@@ -68,6 +74,7 @@ jobs:
           xcodegen generate
 
       - name: Package Xcode project
+        if: ${{ env.XCODE == '1' }}
         run: |
           # 生成好的 Pure.xcodeproj + 全部源码，解压后用 Xcode 直接打开即可编译
           zip -qry Pure-v${{ env.VER }}-xcode.zip . -x '.git/*' 'build/*' 'Payload/*' '*.ipa' 'xcodebuild.log'
@@ -117,7 +124,7 @@ jobs:
             echo; echo "---"
             if [ "${{ inputs.offline }}" = "true" ]; then echo "离线版：全部全文与动画已打包进 App，不用下载。"; fi
             echo "未签名 IPA，用 TrollStore / AltStore / Sideloadly 等自行签名安装。"
-            echo "Pure-v${VER}-xcode.zip：生成好的 Xcode 工程与全部源码，解压后打开 Pure.xcodeproj 即可编译。"
+            if [ "$XCODE" = "1" ]; then echo "Pure-v${VER}-xcode.zip：生成好的 Xcode 工程与全部源码，解压后打开 Pure.xcodeproj 即可编译。"; fi
           } > release-body.md
           cat release-body.md
 
@@ -127,6 +134,7 @@ jobs:
           tag_name: v${{ env.VER }}
           name: Pure v${{ env.VER }}${{ inputs.offline && '（离线版）' || '' }}
           body_path: release-body.md
+          fail_on_unmatched_files: false
           files: |
             Pure-v${{ env.VER }}${{ env.SUFFIX }}-unsigned.ipa
             Pure-v${{ env.VER }}-xcode.zip
