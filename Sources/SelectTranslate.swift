@@ -66,7 +66,17 @@ struct SelectableText: UIViewRepresentable {
             let p = parent
             var mine: [UIMenuElement] = [
                 UIAction(title: "翻译", image: UIImage(systemName: "character.bubble")) { _ in p.onTranslate(sel) },
-                UIAction(title: "欧路词典", image: UIImage(systemName: "book")) { _ in p.onEudic(sel) },
+                UIAction(title: "欧路词典", image: UIImage(systemName: "book")) { [weak tv] _ in
+                    // 优先走系统“默认翻译 App”：把欧路设为默认翻译后，欧路的翻译界面直接浮在本 App 里，不跳转
+                    let sys = NSSelectorFromString("_translate:")
+                    if UserDefaults.standard.object(forKey: "eudicSystem") as? Bool ?? true,
+                       let tv, tv.responds(to: sys) {
+                        tv.perform(sys, with: nil)
+                    } else {
+                        p.onEudic(sel)
+                    }
+                },
+                UIAction(title: "网页词典", image: UIImage(systemName: "pip")) { _ in p.onEudic(sel) },
             ]
             if let b = p.bookmark {
                 mine.append(UIAction(title: b.0, image: UIImage(systemName: "bookmark")) { _ in b.1() })
