@@ -539,7 +539,10 @@ private struct ReaderContent: View {
                 if let c = comments {
                     let notes = c.sources.compactMap { s in s.items[String(p.id)].map { (s.name, $0) } }
                     if !notes.isEmpty {
-                        CommentaryBox(notes: notes, info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a })
+                        CommentaryBox(notes: notes, info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a },
+                                      gloss: gloss, glossOn: glossOn, para: p.id,
+                                      onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: "en") },
+                                      onEudic: { sel in DictPiP.shared.show(sel) })
                     }
                 }
                 if let s = anims[p.id] {
