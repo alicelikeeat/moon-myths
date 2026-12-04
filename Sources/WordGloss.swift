@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Observation
 import NaturalLanguage
 import Translation
@@ -176,6 +177,8 @@ final class GlossEngine {
     private(set) var activeLang: GlossLang = .en
     /// 底部释义卡：被点的词；几秒没有操作就自动收起（句中逐词译文保留）
     private(set) var cardWord: String?
+    /// 长按词：请求阅读页打开详细翻译面板
+    var detailRequest: TranslateRequest?
     private var cardTimer: Task<Void, Never>?
 
     func showCard(_ w: String) {
@@ -455,6 +458,11 @@ struct GlossParagraph: View {
         }
         .contentShape(.rect)
         .onTapGesture { engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang) }
+        .onLongPressGesture(minimumDuration: 0.45) {
+            let sentence = tokens.filter { $0.sentence == t.sentence }.map(\.text).joined(separator: cjk ? "" : " ")
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            engine.detailRequest = TranslateRequest(text: t.word, docLang: docLang, context: sentence)
+        }
     }
 }
 

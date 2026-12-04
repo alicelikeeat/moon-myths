@@ -54,6 +54,21 @@ actor OnlineTranslator {
         return nil
     }
 
+    /// 单词的词典释义（Google 网页接口的词典部分）：[(词性, [译词])]
+    func dictionary(_ word: String, from: String, to: String) async -> [(String, [String])] {
+        var c = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
+        c.queryItems = [.init(name: "client", value: "gtx"), .init(name: "sl", value: code(from, for: "g")),
+                        .init(name: "tl", value: code(to, for: "g")), .init(name: "dt", value: "t"),
+                        .init(name: "dt", value: "bd"), .init(name: "q", value: word)]
+        guard let u = c.url, let res = try? await session.data(from: u),
+              let top = try? JSONSerialization.jsonObject(with: res.0) as? [Any], top.count > 1,
+              let entries = top[1] as? [Any] else { return [] }
+        return entries.compactMap { e in
+            guard let a = e as? [Any], let pos = a.first as? String, a.count > 1, let terms = a[1] as? [String] else { return nil }
+            return (pos, terms)
+        }
+    }
+
     // 微软：先取一个免费的临时令牌（约 10 分钟有效），再一次翻译一批
     private func microsoft(_ texts: [String], _ from: String, _ to: String) async -> [String]? {
         if msToken == nil || msToken!.1 < Date() {
