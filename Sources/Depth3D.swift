@@ -204,9 +204,11 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
         }
     }
 
-    // 1. 背板：一块有网格的玻璃底板
+    // 1. 背板：只在“专业”级保留；精致与至高去掉背板，让物体悬在真正的空间里
+    let plate = tier == .pro
     let back = [CGPoint(x: -20, y: -10), CGPoint(x: W + 20, y: -10), CGPoint(x: W + 20, y: H + 10), CGPoint(x: -20, y: H + 10)]
         .map { P($0.x, $0.y, backZ).0 }
+    if plate {
     ctx.fill(poly(back), with: .color(Color.primary.opacity(0.035)))
     ctx.stroke(poly(back), with: .color(Color.white.opacity(0.25)), lineWidth: 1)
     var grid = Path()
@@ -215,33 +217,27 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
     var gy = -10.0
     while gy <= H + 10 { grid.move(to: P(-20, gy, backZ).0); grid.addLine(to: P(W + 20, gy, backZ).0); gy += 36 }
     ctx.stroke(grid, with: .color(Color.primary.opacity(0.05)), lineWidth: 0.6)
+    }
     if fine {
-        // 背板受光：左上亮、右下暗；主网格线加粗
-        ctx.fill(poly(back), with: .linearGradient(Gradient(colors: [Color.white.opacity(0.10), .clear, Color.black.opacity(0.06)]),
-                                                   startPoint: back[0], endPoint: back[2]))
-        var major = Path()
-        var mx = -20.0
-        while mx <= W + 20 { major.move(to: P(mx, -10, backZ).0); major.addLine(to: P(mx, H + 10, backZ).0); mx += 144 }
-        var my = -10.0
-        while my <= H + 10 { major.move(to: P(-20, my, backZ).0); major.addLine(to: P(W + 20, my, backZ).0); my += 144 }
-        ctx.stroke(major, with: .color(Color.primary.opacity(0.07)), lineWidth: 1)
         // 景深微尘：在不同纵深缓缓漂浮
-        for i in 0..<28 {
+        // 没有背板后，靠前后分布更广的微尘带出纵深：远处小而淡，近处大而亮，随镜头产生视差
+        let deep = tier == .supreme
+        for i in 0..<(deep ? 54 : 36) {
             let fi = Double(i)
             let x = fract(sin(fi * 12.9898) * 43758.5453) * W
             let y0 = fract(sin(fi * 78.233) * 12345.678) * H
-            let z = -60 + fract(sin(fi * 3.7) * 999.1) * 110
+            let z = (deep ? -140 : -90) + fract(sin(fi * 3.7) * 999.1) * (deep ? 230 : 160)
             let y = (y0 - t * (4 + fi.truncatingRemainder(dividingBy: 5)) ).truncatingRemainder(dividingBy: H)
             let (p, sc, _) = P(x + 8 * sin(t * 0.3 + fi), y < 0 ? y + H : y, z)
             let r = (0.8 + fi.truncatingRemainder(dividingBy: 3) * 0.5) * sc
-            let a = 0.10 + 0.25 * max(0, min(1, (z + 60) / 110))
+            let a = 0.08 + 0.30 * max(0, min(1, (z + (deep ? 140 : 90)) / (deep ? 230 : 160)))
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - r * 2, y: p.y - r * 2, width: r * 4, height: r * 4)),
                      with: .radialGradient(Gradient(colors: [Moon.gold.opacity(a), .clear]), center: p, startRadius: 0, endRadius: r * 2))
         }
     }
 
-    // 2. 投在背板上的影子（光从左上前方来）
-    for pr in prims {
+    // 2. 投在背板上的影子（光从左上前方来）；没有背板就不投
+    for pr in prims where plate {
         switch pr {
         case .dot(let x, let y, let r, let c) where r >= 4.5:
             let (p, s, _) = P(x + 9, y + 12, backZ)
@@ -343,7 +339,7 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
                              with: .radialGradient(Gradient(colors: [Color.white.opacity(0.9 * fade * alphaOf(c)), c.opacity(0.45 * fade), .clear]),
                                                    center: p, startRadius: 0, endRadius: r * 2.4))
                 }
-            case .dot(let x, let y, let r, let c) where r >= 4.5:
+            case .dot(let x, let y, let r, let c) where r >= 4.5 && plate:
                 let (p, sc, _) = P(x + 14, y + 18, backZ)
                 let pulse = 0.5 + 0.5 * sin(t * 1.3 + x * 0.05)
                 let rr = r * 1.6 * sc
