@@ -106,6 +106,8 @@ struct PlayerPage: View {
     @State private var zh = Translator(target: "zh")
     @AppStorage("playerShowZh") private var showZh = true
     @State private var glossOn = false
+    /// 纯文字版：不放动画，把讲解、原文与译文、公式、分析、符号、评注排成一页文字
+    @AppStorage("playerTextOnly") private var textOnly = false
     @State private var notes: [(String, String)] = []
     @State private var notesInfo: [String: String] = [:]
     @Namespace private var ns
@@ -146,6 +148,35 @@ struct PlayerPage: View {
     }
 
     var body: some View {
+        Group {
+            if textOnly { textPage.transition(.opacity) } else { animPage.transition(.opacity) }
+        }
+        .animation(.smooth(duration: 0.35), value: textOnly)
+        .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .translationTask(zh.config) { session in await zh.run(session) }
+        .translationTask(gloss.config) { session in await gloss.run(session) }
+        .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
+        .onChange(of: gloss.detailRequest?.id) { _, _ in
+            if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
+        }
+        // 换了语言（同一段）时，舞台按新文字重建
+        .onChange(of: sceneKey) { _, _ in runtime = SceneRuntime(scene) }
+        .task {
+            if docLang != "zh", let tid = supremeBooks[book.id] {
+                zh.setup(textId: tid, sourceLang: docLang)
+                zh.request(item.p, text)
+            }
+        }
+        .task {
+            if let tid = supremeBooks[book.id], let c = await CommentStore.shared.load(tid) {
+                notes = c.sources.compactMap { s in s.items[String(item.p)].map { (s.name, $0) } }
+                notesInfo = Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a }
+            }
+        }
+    }
+
+    // MARK: 动画版
+    private var animPage: some View {
         GeometryReader { geo in
             VStack(spacing: 12) {
                 header
@@ -173,27 +204,84 @@ struct PlayerPage: View {
             .padding(.top, 4)
         }
         .animation(.smooth(duration: 0.4), value: immersive)
-        .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
-        .translationTask(zh.config) { session in await zh.run(session) }
-        .translationTask(gloss.config) { session in await gloss.run(session) }
-        .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
-        .onChange(of: gloss.detailRequest?.id) { _, _ in
-            if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
+    }
+
+    // MARK: 纯文字版
+    private var textPage: some View {
+        VStack(spacing: 10) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    // 1. 讲解：每一拍的说明按顺序排开
+                    textSection("讲解", icon: "list.number") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(Array(scene.beats.enumerated()), id: \.offset) { i, b in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text("\(i + 1)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Moon.gold)
+                                    Text(b.headline).font(.system(size: 16, design: .serif)).foregroundStyle(Color.primary.opacity(0.88))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            if let c = scene.caption, !c.isEmpty {
+                                Text(c).font(.system(size: 14, design: .serif)).italic().foregroundStyle(Moon.gold)
+                            }
+                        }
+                    }
+                    // 2. 原文与中文对照、逐字翻译
+                    textSection("原文", icon: PlayerTab.text.icon) { content(for: .text) }
+                    // 3. 公式与分步、数学分析
+                    if scene.formula != nil || scene.analysis != nil {
+                        textSection("数学", icon: PlayerTab.math.icon) { mathContent(live: false) }
+                    }
+                    // 4. 符号读法
+                    if !symbolRows(for: scene).isEmpty {
+                        textSection("符号", icon: PlayerTab.symbols.icon) { SymbolReadings(scene: scene) }
+                    }
+                    // 5. 评注
+                    if !notes.isEmpty {
+                        textSection("评注", icon: PlayerTab.notes.icon) { content(for: .notes) }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 110)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
+                guard abs(v.translation.width) > abs(v.translation.height) * 2, abs(v.translation.width) > 80 else { return }
+                go(v.translation.width < 0 ? 1 : -1)
+            })
         }
-        // 换了语言（同一段）时，舞台按新文字重建
-        .onChange(of: sceneKey) { _, _ in runtime = SceneRuntime(scene) }
-        .task {
-            if docLang != "zh", let tid = supremeBooks[book.id] {
-                zh.setup(textId: tid, sourceLang: docLang)
-                zh.request(item.p, text)
+        .padding(.top, 4)
+        .overlay(alignment: .bottom) { textNav }
+    }
+
+    private func textSection<C: View>(_ title: String, icon: String, @ViewBuilder _ body: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Moon.gold)
+            body()
+        }
+    }
+
+    // 纯文字版底部：上一段 / 位置 / 下一段（浮动玻璃）
+    private var textNav: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                Button { go(-1) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 40) }
+                    .buttonStyle(.glass).disabled(!hasPrev)
+                    .accessibilityIdentifier("player.text.prev")
+                Text(position).font(.footnote.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 16).frame(height: 40)
+                    .glassEffect(.regular, in: .capsule)
+                Button { go(1) } label: { Image(systemName: "chevron.right").font(.body.weight(.semibold)).frame(width: 44, height: 40) }
+                    .buttonStyle(.glass).disabled(!hasNext)
+                    .accessibilityIdentifier("player.text.next")
             }
         }
-        .task {
-            if let tid = supremeBooks[book.id], let c = await CommentStore.shared.load(tid) {
-                notes = c.sources.compactMap { s in s.items[String(item.p)].map { (s.name, $0) } }
-                notesInfo = Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a }
-            }
-        }
+        .padding(.bottom, 14)
     }
 
     // 顶部：关闭、章节与位置、沉浸模式
@@ -208,12 +296,22 @@ struct PlayerPage: View {
             }
             Spacer(minLength: 0)
             AnimLangMenu(busy: langBusy)
-            Button { immersive.toggle() } label: {
-                Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+            // 纯文字版 ↔ 动画版
+            Button { textOnly.toggle(); if textOnly { immersive = false } } label: {
+                Image(systemName: textOnly ? "play.rectangle" : "doc.plaintext")
                     .font(.body.weight(.semibold)).frame(width: 36, height: 36)
             }
             .buttonStyle(.glass)
-            .accessibilityIdentifier("player.immersive")
+            .accessibilityLabel(textOnly ? "动画版" : "纯文字版")
+            .accessibilityIdentifier("player.textOnly")
+            if !textOnly {
+                Button { immersive.toggle() } label: {
+                    Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .font(.body.weight(.semibold)).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("player.immersive")
+            }
         }
         .padding(.horizontal, 16)
     }
@@ -326,8 +424,10 @@ struct PlayerPage: View {
         .padding(.horizontal, 14)
     }
 
+    private var tabContent: some View { content(for: tab) }
+
     @ViewBuilder
-    private var tabContent: some View {
+    private func content(for tab: PlayerTab) -> some View {
         switch tab {
         case .text:
             VStack(alignment: .leading, spacing: 12) {
@@ -384,6 +484,24 @@ struct PlayerPage: View {
                 }
             }
         case .math:
+            mathContent(live: true)
+        case .symbols:
+            SymbolReadings(scene: scene)
+        case .notes:
+            if notes.isEmpty {
+                Text("这一段暂无评注。").font(.callout).foregroundStyle(.secondary)
+            } else {
+                CommentaryBox(notes: notes, info: notesInfo, gloss: gloss, glossOn: false, para: item.p,
+                              onTranslate: { translateReq = TranslateRequest(text: $0, docLang: docLang) },
+                              onEudic: { DictPiP.shared.show($0) }, startOpen: true)
+            }
+        }
+    }
+
+    /// 数学：动画版随节拍点亮当前一步；纯文字版把公式与每一步静态列出
+    @ViewBuilder
+    private func mathContent(live: Bool) -> some View {
+        if live {
             VStack(alignment: .leading, spacing: 16) {
                 if let f = scene.formula {
                     TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
@@ -415,15 +533,26 @@ struct PlayerPage: View {
                     }
                 }
             }
-        case .symbols:
-            SymbolReadings(scene: scene)
-        case .notes:
-            if notes.isEmpty {
-                Text("这一段暂无评注。").font(.callout).foregroundStyle(.secondary)
-            } else {
-                CommentaryBox(notes: notes, info: notesInfo, gloss: gloss, glossOn: false, para: item.p,
-                              onTranslate: { translateReq = TranslateRequest(text: $0, docLang: docLang) },
-                              onEudic: { DictPiP.shared.show($0) }, startOpen: true)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                if let f = scene.formula {
+                    Text(f).font(.system(size: 20, design: .serif)).foregroundStyle(Moon.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text("\(i + 1)").font(.caption2.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(st.part).font(.system(size: 15, design: .serif))
+                                Text(st.note).font(.footnote).foregroundStyle(Color.primary.opacity(0.7))
+                            }
+                        }
+                    }
+                }
+                if let a = scene.analysis {
+                    SelectableText(text: a, size: 15, serif: false, opacity: 0.85, lineSpacing: 5,
+                                   onTranslate: { translateReq = TranslateRequest(text: $0, docLang: "zh") },
+                                   onEudic: { DictPiP.shared.show($0) })
+                }
             }
         }
     }
