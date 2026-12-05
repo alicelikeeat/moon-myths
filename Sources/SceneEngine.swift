@@ -536,6 +536,8 @@ struct ParagraphAnimSheet: View {
             let target = AnimLang(rawValue: animLang) ?? .zh
             busy = target != .zh
             let tr = await AnimTranslator.shared.translate(scene, to: target) ?? scene
+            // 切换太快时，旧语言的结果可能晚到：只采用当前选中的语言
+            guard !Task.isCancelled, target == (AnimLang(rawValue: animLang) ?? .zh) else { return }
             busy = false
             if tr.title != shown.title || tr.beats.first?.headline != shown.beats.first?.headline {
                 shown = tr

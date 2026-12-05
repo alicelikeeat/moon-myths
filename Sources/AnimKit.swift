@@ -133,7 +133,23 @@ func headline(_ ctx: inout GraphicsContext, _ s: String, _ size: CGSize, _ color
     // 3. 空隙不够：移到按钮下方一行
     var fs = 15.0
     while fs > 10.5 && width(fs) > w - 32 { fs -= 0.5 }
-    label(&ctx, s, w / 2, 62, color, size: fs, serif: true)
+    if width(fs) <= w - 32 { label(&ctx, s, w / 2, 62, color, size: fs, serif: true); return }
+    // 4. 一行放不下（翻译成其他语言后常见）：在中间附近的空格或标点处断成两行
+    let chars = Array(s)
+    let mid = chars.count / 2
+    let breaks = chars.indices.filter { i in i > 0 && i < chars.count - 1 && (chars[i] == " " || "，。,.;；：:".contains(chars[i])) }
+    let cut = breaks.min { abs($0 - mid) < abs($1 - mid) } ?? mid
+    let keep = chars[cut] == " " ? cut : cut + 1
+    let a = String(chars[..<keep]).trimmingCharacters(in: .whitespaces)
+    let b = String(chars[keep...]).trimmingCharacters(in: .whitespaces)
+    func lineWidth(_ t: String, _ f: Double) -> Double {
+        Double(ctx.resolve(Text(t).font(.system(size: f, weight: .semibold, design: .serif)).tracking(0.6))
+            .measure(in: CGSize(width: 2000, height: 100)).width)
+    }
+    var f2 = 14.0
+    while f2 > 10 && max(lineWidth(a, f2), lineWidth(b, f2)) > w - 32 { f2 -= 0.5 }
+    label(&ctx, a, w / 2, 56, color, size: f2, serif: true)
+    label(&ctx, b, w / 2, 56 + f2 + 6, color, size: f2, serif: true)
 }
 
 /// 左上角按钮组的实时宽度，由 LiveCanvas 在每次绘制前写入
