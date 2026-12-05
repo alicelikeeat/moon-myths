@@ -15,7 +15,11 @@ final class HallUITests: XCTestCase {
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hall.item.'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["player.close"].waitForExistence(timeout: 20))
+        let ok = app.descendants(matching: .any)["player.close"].waitForExistence(timeout: 20)
+        if !ok {
+            for line in app.debugDescription.split(separator: "\n").prefix(120) { print("SUPREME| \(line)") }
+        }
+        XCTAssertTrue(ok)
         sleep(3)
         shot(app, "player")
         app.descendants(matching: .any)["player.tab.数学"].firstMatch.tap(); sleep(2); shot(app, "player-math")

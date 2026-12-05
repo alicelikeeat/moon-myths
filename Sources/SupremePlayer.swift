@@ -31,9 +31,13 @@ struct SupremePlayer: View {
                         insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
             } else {
-                ProgressView()
+                VStack(spacing: 16) {
+                    ProgressView("正在载入动画…")
+                    Button("关闭") { dismiss() }.buttonStyle(.glass).accessibilityIdentifier("player.close")
+                }
             }
         }
+        .task { await store.ensureAnims(book.id) }
         .onAppear { store.mark(book.id, it.p) }
         .onChange(of: index) { _, i in store.mark(book.id, items[i].p) }
         .statusBarHidden(immersive)

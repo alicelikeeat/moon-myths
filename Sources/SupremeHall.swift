@@ -80,6 +80,11 @@ final class HallStore {
         if case .failed = ts.states[tid] { await ts.download(tid) }
     }
 
+    func ensureAnims(_ book: String) async {
+        guard anims[book] == nil, let tid = supremeBooks[book], let a = await AnimStore.shared.load(tid) else { return }
+        anims[book] = a
+    }
+
     func scene(_ book: String, _ it: HallDoc.Item) -> AnimScene? {
         guard let a = anims[book], it.s >= 0, it.s < a.scenes.count else { return nil }
         return a.scenes[it.s]
