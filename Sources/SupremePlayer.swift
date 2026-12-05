@@ -71,7 +71,7 @@ struct SupremePlayer: View {
 }
 
 enum PlayerTab: String, CaseIterable, Identifiable {
-    case text = "原文", math = "数学", symbols = "符号", notes = "评注"
+    case text = "原文", math = "数学", symbols = "符号", notes = "评注", discuss = "讨论"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -79,6 +79,7 @@ enum PlayerTab: String, CaseIterable, Identifiable {
         case .math: "function"
         case .symbols: "character.book.closed"
         case .notes: "text.book.closed"
+        case .discuss: "bubble.left.and.bubble.right"
         }
     }
 }
@@ -108,6 +109,10 @@ struct PlayerPage: View {
     @State private var glossOn = false
     /// 纯文字版：不放动画，把讲解、原文与译文、公式、分析、符号、评注排成一页文字
     @AppStorage("playerTextOnly") private var textOnly = false
+    @State private var discussing: DiscussionTarget?
+    private var discussTarget: DiscussionTarget {
+        DiscussionTarget(textId: supremeBooks[book.id] ?? book.id, text: text, title: "\(book.title) · \(chapter)")
+    }
     @State private var notes: [(String, String)] = []
     @State private var notesInfo: [String: String] = [:]
     @Namespace private var ns
@@ -153,6 +158,7 @@ struct PlayerPage: View {
         }
         .animation(.smooth(duration: 0.35), value: textOnly)
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .sheet(item: $discussing) { t in DiscussionView(target: t) }
         .translationTask(zh.config) { session in await zh.run(session) }
         .translationTask(gloss.config) { session in await gloss.run(session) }
         .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
@@ -241,6 +247,8 @@ struct PlayerPage: View {
                     if !notes.isEmpty {
                         textSection("评注", icon: PlayerTab.notes.icon) { content(for: .notes) }
                     }
+                    // 6. 全球讨论
+                    textSection("讨论", icon: PlayerTab.discuss.icon) { content(for: .discuss) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
@@ -403,6 +411,7 @@ struct PlayerPage: View {
 
     // 分段标签：玻璃胶囊，选中项用金色玻璃，切换时形变
     private var tabs: some View {
+        ScrollView(.horizontal) {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
                 ForEach(PlayerTab.allCases) { t in
@@ -420,8 +429,11 @@ struct PlayerPage: View {
                     .accessibilityIdentifier("player.tab.\(t.rawValue)")
                 }
             }
+            .padding(.vertical, 2)
         }
         .padding(.horizontal, 14)
+        }
+        .scrollIndicators(.hidden)
     }
 
     private var tabContent: some View { content(for: tab) }
@@ -487,6 +499,8 @@ struct PlayerPage: View {
             mathContent(live: true)
         case .symbols:
             SymbolReadings(scene: scene)
+        case .discuss:
+            DiscussPreview(target: discussTarget) { discussing = $0 }
         case .notes:
             if notes.isEmpty {
                 Text("这一段暂无评注。").font(.callout).foregroundStyle(.secondary)
