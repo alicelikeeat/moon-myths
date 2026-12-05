@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pure</title>
+<script>
+  // GitHub Pages 没有服务端路由：把 /moon-myths/r/<文本>/<指纹> 这类地址转给首页的前端路由
+  var base = '/moon-myths/'
+  var path = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length - 1) : location.pathname
+  location.replace(base + '?p=' + encodeURIComponent(path) + location.hash)
+</script>

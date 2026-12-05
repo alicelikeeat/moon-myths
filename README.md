@@ -1,6 +1,13 @@
-# Pure v1.0
+# Pure
 
-用 SwiftUI 动画把《纯粹理性批判》的模型可视化的 iOS App。
+逐段读懂哲学经典：至高动画、形式化公式、历代注疏，以及和全世界的读者一起讨论每一段。免费开源。
+
+- **网页版**：<https://alicelikeeat.github.io/moon-myths/>（书库、阅读、至高动画、全球讨论）
+- **iPhone 版**：在 AltStore / SideStore 里添加源 `https://alicelikeeat.github.io/moon-myths/altstore.json`，或到 [Releases](https://github.com/alicelikeeat/moon-myths/releases/latest) 下载 IPA 自签安装（iOS 26）
+- **全球讨论**：基于 [Nostr](https://nostr.com) 公开网络（NIP-22 评论），App 与网页互通，不经过任何自有服务器
+- **许可**：代码以 MIT 许可开源；原典均为公有领域文本
+
+用 SwiftUI 动画把哲学经典的模型可视化的 iOS App。
 
 按“人物 → 书籍 → 章节”浏览。每章一页：核心观点、数学化公式、一段动画和要点。动画中的圆和方框都使用 iOS 26 原生 Liquid Glass，背景可在“外观”里自定义（内置样式、相册照片、暗度）。
 

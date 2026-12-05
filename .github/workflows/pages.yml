@@ -1,0 +1,62 @@
+name: Website (GitHub Pages)
+
+# 网页版 Pure + AltStore / SideStore 源。数据与 App 同源：texts / anims / comments。
+# 首次使用前需要在仓库 Settings → Pages 里把 Source 设为 “GitHub Actions”。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "texts/**"
+      - "anims/**"
+      - "comments/**"
+      - "tools/web/**"
+      - "Sources/Timeline.swift"
+      - "Sources/Library.swift"
+      - "Sources/Reader.swift"
+      - "Sources/GlobalSearch.swift"
+      - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Build Pure unsigned IPA"]   # 每次发布新版本后刷新 AltStore 源
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/data
+          cp -R web/. _site/
+          cp -R texts anims comments _site/data/
+          cp Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png _site/icon.png
+          python3 tools/web/catalog.py _site/data
+          python3 tools/web/altstore.py _site
+          touch _site/.nojekyll
+          du -sh _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
