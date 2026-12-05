@@ -65,7 +65,8 @@ class Store extends EventTarget {
   }
   add(e) {
     if (e.kind !== 1111 || !verifyEvent(e)) return
-    const a = e.tags.find(t => t[0] === 'I')?.[1]; if (!a) return
+    // 只收 Pure 自己的讨论：标签 #pure 是个常见词，别的应用的帖子也会带上
+    const a = e.tags.find(t => t[0] === 'I')?.[1]; if (!a || !a.startsWith(`${SITE}/r/`)) return
     const list = this.byAnchor.get(a) || []
     if (!list.some(x => x.id === e.id)) list.push(e)
     this.byAnchor.set(a, list)
@@ -128,7 +129,8 @@ class Store extends EventTarget {
     const evs = await pool.querySync(RELAYS, { kinds: [1111], '#t': ['pure'], limit }, { maxWait: 5000 })
     for (const e of evs) this.add(e)
     await this.extras(evs); this.changed()
-    return evs.filter(e => verifyEvent(e) && this.visible(e)).sort((a, b) => b.created_at - a.created_at)
+    const ours = e => e.kind === 1111 && (e.tags.find(t => t[0] === 'I')?.[1] || '').startsWith(`${SITE}/r/`)
+    return evs.filter(e => ours(e) && verifyEvent(e) && this.visible(e)).sort((a, b) => b.created_at - a.created_at)
   }
 }
 export const store = new Store()
