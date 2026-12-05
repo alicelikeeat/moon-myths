@@ -14,8 +14,10 @@ struct SupremePlayer: View {
     @State private var forward = true
     @State private var immersive = false
     @AppStorage("animLang") private var lang = "zh"
-    @State private var translated: AnimScene?
+    /// 译好的动画：记下它属于哪一段、哪种语言，切换后旧结果不会再冒出来
+    @State private var translated: (key: String, scene: AnimScene)?
     @State private var busy = false
+    private func trKey(_ i: Int) -> String { "\(items[i].p)|\(lang)" }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,14 +25,15 @@ struct SupremePlayer: View {
         ZStack {
             Backdrop()
             if let orig = store.scene(book.id, it) {
-                let sc = translated ?? orig
+                let tr = lang == "zh" ? nil : translated.flatMap { $0.key == trKey(index) ? $0.scene : nil }
+                let sc = tr ?? orig
                 PlayerPage(book: book, item: it, scene: sc, text: store.paragraph(book.id, it.p) ?? orig.anchor,
                            chapter: doc.parts.flatMap(\.chapters).first { $0.contains(it.p) }?.title ?? "",
                            position: "\(index + 1) / \(items.count)",
                            immersive: $immersive,
                            hasPrev: index > 0, hasNext: index < items.count - 1,
                            go: go, close: { dismiss() }, langBusy: busy)
-                    .id("\(it.p)|\(translated == nil ? "zh" : lang)")
+                    .id("\(it.p)|\(tr == nil ? "zh" : lang)")
                     .transition(.asymmetric(
                         insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
@@ -43,10 +46,15 @@ struct SupremePlayer: View {
         }
         .task { await store.ensureAnims(book.id) }
         .task(id: "\(index)|\(lang)|\(store.anims[book.id] != nil)") {
-            translated = nil
-            guard lang != "zh", let orig = store.scene(book.id, items[index]) else { return }
+            let key = trKey(index)
+            if translated?.key != key { translated = nil }
+            guard lang != "zh", let orig = store.scene(book.id, items[index]) else { busy = false; return }
+            if translated?.key == key { busy = false; return }
             busy = true
-            translated = await AnimTranslator.shared.translate(orig, to: AnimLang(rawValue: lang) ?? .en)
+            let r = await AnimTranslator.shared.translate(orig, to: AnimLang(rawValue: lang) ?? .en)
+            // 翻译返回前用户可能已切回中文或换了段：过期的结果直接丢掉
+            guard !Task.isCancelled, key == trKey(index) else { return }
+            if let r { translated = (key, r) }
             busy = false
         }
         .onAppear { store.mark(book.id, it.p) }
@@ -94,6 +102,10 @@ struct PlayerPage: View {
     @State private var tab: PlayerTab = .text
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
+    /// 原文下方的中文对照（和阅读器同一套：在线优先，失败退回 Apple 离线翻译，按书缓存）
+    @State private var zh = Translator(target: "zh")
+    @AppStorage("playerShowZh") private var showZh = true
+    @State private var glossOn = false
     @State private var notes: [(String, String)] = []
     @State private var notesInfo: [String: String] = [:]
     @Namespace private var ns
@@ -107,6 +119,7 @@ struct PlayerPage: View {
     }
 
     private var durations: [Double] { runtime.durations }
+    private var sceneKey: String { scene.title + "|" + (scene.beats.first?.headline ?? "") + "|" + (scene.caption ?? "") }
     private var docLang: String { supremeBooks[book.id].flatMap { $0.split(separator: "-").last.map(String.init) } ?? "en" }
     private var steps: [FormulaStep] { scene.steps ?? [] }
 
@@ -161,6 +174,20 @@ struct PlayerPage: View {
         }
         .animation(.smooth(duration: 0.4), value: immersive)
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .translationTask(zh.config) { session in await zh.run(session) }
+        .translationTask(gloss.config) { session in await gloss.run(session) }
+        .translationTask(gloss.enConfig) { session in await gloss.runEn(session) }
+        .onChange(of: gloss.detailRequest?.id) { _, _ in
+            if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
+        }
+        // 换了语言（同一段）时，舞台按新文字重建
+        .onChange(of: sceneKey) { _, _ in runtime = SceneRuntime(scene) }
+        .task {
+            if docLang != "zh", let tid = supremeBooks[book.id] {
+                zh.setup(textId: tid, sourceLang: docLang)
+                zh.request(item.p, text)
+            }
+        }
         .task {
             if let tid = supremeBooks[book.id], let c = await CommentStore.shared.load(tid) {
                 notes = c.sources.compactMap { s in s.items[String(item.p)].map { (s.name, $0) } }
@@ -304,13 +331,57 @@ struct PlayerPage: View {
         switch tab {
         case .text:
             VStack(alignment: .leading, spacing: 12) {
-                SelectableText(text: text, size: 16, serif: docLang != "zh", opacity: 0.85, lineSpacing: 6,
-                               onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: docLang, context: sel.count < 30 ? text : nil) },
-                               onEudic: { DictPiP.shared.show($0) })
-                Button { translateReq = TranslateRequest(text: text, docLang: docLang) } label: {
-                    Label("翻译整段", systemImage: "character.bubble").font(.caption.weight(.semibold))
+                if glossOn {
+                    GlossLanguageBar(engine: gloss) { withAnimation(.smooth) { glossOn = false; gloss.dismiss() } }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    // 逐字翻译：点任意词看释义，长按看详解
+                    GlossParagraph(para: item.p, text: text, docLang: docLang, fontSize: 16, engine: gloss)
+                } else {
+                    SelectableText(text: text, size: 16, serif: docLang != "zh", opacity: 0.85, lineSpacing: 6,
+                                   onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: docLang, context: sel.count < 30 ? text : nil) },
+                                   onEudic: { DictPiP.shared.show($0) })
                 }
-                .buttonStyle(.glass)
+                // 中文对照：和阅读器一样直接排在原文下面
+                if docLang != "zh" && showZh {
+                    Group {
+                        if let t = zh.text(for: item.p) {
+                            SelectableText(text: t, size: 15, serif: false, opacity: 0.7, lineSpacing: 5,
+                                           onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: "zh") },
+                                           onEudic: { DictPiP.shared.show($0) })
+                        } else if let f = zh.failed {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(f).font(.caption).foregroundStyle(.secondary)
+                                Button(zh.needsDownload ? "下载语言包" : "重试") { zh.retry(); zh.request(item.p, text) }
+                                    .buttonStyle(.glass).font(.caption)
+                            }
+                        } else {
+                            Text("译文加载中…").font(.system(size: 15)).foregroundStyle(Color.primary.opacity(0.35))
+                        }
+                    }
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("player.zh")
+                }
+                HStack(spacing: 8) {
+                    if docLang != "zh" {
+                        Button { withAnimation(.smooth) { showZh.toggle() } } label: {
+                            Label(showZh ? "隐藏译文" : "中文对照", systemImage: "text.below.photo")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.glass)
+                        .accessibilityIdentifier("player.zhToggle")
+                    }
+                    Button { withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.dismiss() } } } label: {
+                        Label("逐字翻译", systemImage: glossOn ? "character.bubble.fill" : "character.bubble")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.glass)
+                    .tint(glossOn ? Moon.gold : nil)
+                    .accessibilityIdentifier("player.gloss")
+                    Button { translateReq = TranslateRequest(text: text, docLang: docLang) } label: {
+                        Label("整段", systemImage: "translate").font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.glass)
+                }
             }
         case .math:
             VStack(alignment: .leading, spacing: 16) {
