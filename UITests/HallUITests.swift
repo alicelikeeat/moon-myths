@@ -33,6 +33,15 @@ final class HallUITests: XCTestCase {
         app.descendants(matching: .any)["player.tab.符号"].firstMatch.tap(); sleep(1); shot(app, "player-symbols")
         app.descendants(matching: .any)["player.next"].firstMatch.tap(); sleep(2); shot(app, "player-next")
         app.descendants(matching: .any)["player.immersive"].firstMatch.tap(); sleep(2); shot(app, "player-immersive")
+        app.descendants(matching: .any)["player.immersive"].firstMatch.tap(); sleep(1)
+        // 纯文字版：切换、翻段、切回
+        app.descendants(matching: .any)["player.textOnly"].firstMatch.tap(); sleep(2)
+        let next = app.descendants(matching: .any)["player.text.next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        shot(app, "player-text")
+        next.tap(); sleep(2); shot(app, "player-text-next")
+        app.descendants(matching: .any)["player.textOnly"].firstMatch.tap(); sleep(2)
+        XCTAssertTrue(app.descendants(matching: .any)["player.stage"].firstMatch.waitForExistence(timeout: 5))
     }
 
     private func shot(_ app: XCUIApplication, _ name: String) {
