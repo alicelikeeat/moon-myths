@@ -17,7 +17,10 @@ final class HallUITests: XCTestCase {
         first.tap()
         let ok = app.descendants(matching: .any)["player.close"].waitForExistence(timeout: 20)
         if !ok {
-            for line in app.debugDescription.split(separator: "\n").prefix(120) { print("SUPREME| \(line)") }
+            let lines = app.debugDescription.split(separator: "\n")
+            print("SUPREME| total lines \(lines.count)")
+            for line in lines.filter({ $0.contains("player") || $0.contains("Window") || $0.contains("Progress") || $0.contains("关闭") }).prefix(30) { print("SUPREME| \(line)") }
+            print("SUPREME| first item: \(first.debugDescription.prefix(300))")
         }
         XCTAssertTrue(ok)
         sleep(3)
