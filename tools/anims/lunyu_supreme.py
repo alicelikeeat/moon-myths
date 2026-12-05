@@ -2,5 +2,6 @@
 from lunyu_s1 import L1   # 学而、为政
 from lunyu_s2 import L2   # 八佾、里仁
 from lunyu_s3 import L3   # 公冶长、雍也
+from lunyu_s4 import L4   # 述而、泰伯
 
-SUPREME = L1 + L2 + L3
+SUPREME = L1 + L2 + L3 + L4
