@@ -83,6 +83,19 @@ final class HallStore {
         ts.loadCached(tid)
         if case .missing = ts.states[tid] { await ts.download(tid) }
         if case .failed = ts.states[tid] { await ts.download(tid) }
+        // 目录和全文段数对不上：说明设备上的全文是旧版，重新下载
+        if let total = docs[book]?.total, case .ready(let doc)? = ts.states[tid],
+           doc.sections.reduce(0, { $0 + $1.paragraphs.count }) != total {
+            await ts.download(tid)
+        }
+        // 动画文件是旧版（目录里的标题对不上）：再取一次
+        if let d = docs[book], let a = anims[book], !consistent(d, a) {
+            if let fresh = await AnimStore.shared.reload(tid) { anims[book] = fresh }
+        }
+    }
+
+    private func consistent(_ d: HallDoc, _ a: AnimDoc) -> Bool {
+        d.items.prefix(40).allSatisfy { it in it.s < a.scenes.count && a.scenes[it.s].title == it.t }
     }
 
     func ensureAnims(_ book: String) async {
@@ -91,8 +104,10 @@ final class HallStore {
     }
 
     func scene(_ book: String, _ it: HallDoc.Item) -> AnimScene? {
-        guard let a = anims[book], it.s >= 0, it.s < a.scenes.count else { return nil }
-        return a.scenes[it.s]
+        guard let a = anims[book] else { return nil }
+        // 目录和动画文件可能来自不同时刻的缓存：序号对不上时按标题找，宁可不显示也不显示错的
+        if it.s >= 0, it.s < a.scenes.count, a.scenes[it.s].title == it.t { return a.scenes[it.s] }
+        return a.scenes.first { $0.title == it.t }
     }
 
     func paragraph(_ book: String, _ p: Int) -> String? {
