@@ -4,7 +4,9 @@ import Observation
 // MARK: - 至高版：哪些书参与“至高化”、进度多少
 
 /// 参与至高化的书 → 用来统计进度的全文（英译段号最全）
-let supremeBooks: [String: String] = ["kant-cpr": "kant-cpr-en"]
+let supremeBooks: [String: String] = ["kant-cpr": "kant-cpr-en", "lunyu": "lunyu-zh"]
+/// 至高馆书架的顺序与评注者
+let supremeShelf: [(book: String, notes: String)] = [("kant-cpr", "Kemp Smith 评注"), ("lunyu", "朱熹《论语集注》")]
 
 struct SupremeInfo {
     let count: Int          // 已升级为至高级的段落数

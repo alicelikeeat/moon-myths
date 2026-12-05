@@ -13,20 +13,24 @@ struct SupremePlayer: View {
     @State private var store = HallStore.shared
     @State private var forward = true
     @State private var immersive = false
+    @AppStorage("animLang") private var lang = "zh"
+    @State private var translated: AnimScene?
+    @State private var busy = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let it = items[index]
         ZStack {
             Backdrop()
-            if let sc = store.scene(book.id, it) {
-                PlayerPage(book: book, item: it, scene: sc, text: store.paragraph(book.id, it.p) ?? sc.anchor,
+            if let orig = store.scene(book.id, it) {
+                let sc = translated ?? orig
+                PlayerPage(book: book, item: it, scene: sc, text: store.paragraph(book.id, it.p) ?? orig.anchor,
                            chapter: doc.parts.flatMap(\.chapters).first { $0.contains(it.p) }?.title ?? "",
                            position: "\(index + 1) / \(items.count)",
                            immersive: $immersive,
                            hasPrev: index > 0, hasNext: index < items.count - 1,
-                           go: go, close: { dismiss() })
-                    .id(it.p)
+                           go: go, close: { dismiss() }, langBusy: busy)
+                    .id("\(it.p)|\(translated == nil ? "zh" : lang)")
                     .transition(.asymmetric(
                         insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
@@ -38,6 +42,13 @@ struct SupremePlayer: View {
             }
         }
         .task { await store.ensureAnims(book.id) }
+        .task(id: "\(index)|\(lang)|\(store.anims[book.id] != nil)") {
+            translated = nil
+            guard lang != "zh", let orig = store.scene(book.id, items[index]) else { return }
+            busy = true
+            translated = await AnimTranslator.shared.translate(orig, to: AnimLang(rawValue: lang) ?? .en)
+            busy = false
+        }
         .onAppear { store.mark(book.id, it.p) }
         .onChange(of: index) { _, i in store.mark(book.id, items[i].p) }
         .statusBarHidden(immersive)
@@ -76,6 +87,7 @@ struct PlayerPage: View {
     let hasNext: Bool
     let go: (Int) -> Void
     let close: () -> Void
+    var langBusy = false
 
     @State private var clock = PlaybackClock()
     @State private var runtime: SceneRuntime
@@ -87,14 +99,15 @@ struct PlayerPage: View {
     @Namespace private var ns
 
     init(book: Book, item: HallDoc.Item, scene: AnimScene, text: String, chapter: String, position: String,
-         immersive: Binding<Bool>, hasPrev: Bool, hasNext: Bool, go: @escaping (Int) -> Void, close: @escaping () -> Void) {
+         immersive: Binding<Bool>, hasPrev: Bool, hasNext: Bool, go: @escaping (Int) -> Void, close: @escaping () -> Void, langBusy: Bool = false) {
         self.book = book; self.item = item; self.scene = scene; self.text = text
         self.chapter = chapter; self.position = position; _immersive = immersive
-        self.hasPrev = hasPrev; self.hasNext = hasNext; self.go = go; self.close = close
+        self.hasPrev = hasPrev; self.hasNext = hasNext; self.go = go; self.close = close; self.langBusy = langBusy
         _runtime = State(initialValue: SceneRuntime(scene))
     }
 
     private var durations: [Double] { runtime.durations }
+    private var docLang: String { supremeBooks[book.id].flatMap { $0.split(separator: "-").last.map(String.init) } ?? "en" }
     private var steps: [FormulaStep] { scene.steps ?? [] }
 
     private func beatIndex(_ t: Double) -> Int {
@@ -167,6 +180,7 @@ struct PlayerPage: View {
                 Text("\(chapter) · 第 \(item.p + 1) 段 · \(position)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            AnimLangMenu(busy: langBusy)
             Button { immersive.toggle() } label: {
                 Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     .font(.body.weight(.semibold)).frame(width: 36, height: 36)
@@ -290,10 +304,10 @@ struct PlayerPage: View {
         switch tab {
         case .text:
             VStack(alignment: .leading, spacing: 12) {
-                SelectableText(text: text, size: 16, opacity: 0.85, lineSpacing: 6,
-                               onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: "en", context: sel.count < 30 ? text : nil) },
+                SelectableText(text: text, size: 16, serif: docLang != "zh", opacity: 0.85, lineSpacing: 6,
+                               onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: docLang, context: sel.count < 30 ? text : nil) },
                                onEudic: { DictPiP.shared.show($0) })
-                Button { translateReq = TranslateRequest(text: text, docLang: "en") } label: {
+                Button { translateReq = TranslateRequest(text: text, docLang: docLang) } label: {
                     Label("翻译整段", systemImage: "character.bubble").font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.glass)
@@ -337,7 +351,7 @@ struct PlayerPage: View {
                 Text("这一段暂无评注。").font(.callout).foregroundStyle(.secondary)
             } else {
                 CommentaryBox(notes: notes, info: notesInfo, gloss: gloss, glossOn: false, para: item.p,
-                              onTranslate: { translateReq = TranslateRequest(text: $0, docLang: "en") },
+                              onTranslate: { translateReq = TranslateRequest(text: $0, docLang: docLang) },
                               onEudic: { DictPiP.shared.show($0) }, startOpen: true)
             }
         }

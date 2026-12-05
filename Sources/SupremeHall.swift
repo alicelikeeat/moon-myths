@@ -33,6 +33,7 @@ struct HallDoc: Codable {
     }
     let book: String
     let text: String
+    var total: Int? = nil
     let parts: [Part]
     let items: [Item]
 
@@ -194,9 +195,9 @@ struct SupremeHallView: View {
                     }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("《\(book.title)》").font(.system(size: 26, weight: .semibold, design: .serif))
-                    Text("\(doc.items.count) 段至高动画 · 已学 \(done) 段")
+                    Text("\(doc.items.count)\(doc.total.map { " / \($0)" } ?? "") 段至高动画 · 已学 \(done) 段")
                         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                    Text("动画 · 分步公式 · 数学分析 · 音标 · Kemp Smith 评注")
+                    Text("动画 · 分步公式 · 数学分析 · 音标 · \(supremeShelf.first { $0.book == book.id }?.notes ?? "评注")")
                         .font(.caption2).foregroundStyle(Color.primary.opacity(0.5))
                 }
             }
@@ -301,6 +302,45 @@ struct ArchitectureMap: View {
     @State private var appear = false
 
     var body: some View {
+        if doc.parts.count < 4 { chapterColumns } else { partColumns }
+    }
+
+    /// 篇章多而部少的书（如《论语》二十篇）：每篇一根细柱，柱高按篇幅
+    private var chapterColumns: some View {
+        let chs = doc.parts.flatMap { p in p.chapters.map { (p, $0) } }
+        let maxLen = chs.map { $0.1.to - $0.1.from + 1 }.max() ?? 1
+        return VStack(spacing: 0) {
+            Capsule().fill(LinearGradient(colors: [Moon.gold.opacity(0.55), Moon.gold.opacity(0.25)], startPoint: .leading, endPoint: .trailing))
+                .frame(height: 6).padding(.horizontal, 4)
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(chs, id: \.1.id) { pc in
+                    let part = pc.0, ch = pc.1
+                    let items = doc.items(in: ch)
+                    let len = ch.to - ch.from + 1
+                    let done = items.filter { seen.contains($0.p) }.count
+                    NavigationLink {
+                        HallChapterView(book: book, doc: doc, chapter: ch, part: part)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Pillar(fill: appear ? Double(done) / Double(max(1, len)) : 0, ready: Double(items.count) / Double(max(1, len)))
+                                .frame(height: 60 + 110 * Double(len) / Double(maxLen))
+                            Text(String(ch.title.prefix(2))).font(.system(size: 9, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6)
+                                .foregroundStyle(Color.primary.opacity(0.75))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 8)
+            RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.12)).frame(height: 5).padding(.top, 6)
+            RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.07)).frame(height: 5).padding(.horizontal, -6).padding(.top, 3)
+        }
+        .padding(.vertical, 6)
+        .onAppear { withAnimation(.spring(response: 1.1, dampingFraction: 0.85).delay(0.15)) { appear = true } }
+        .accessibilityIdentifier("hall.map")
+    }
+
+    private var partColumns: some View {
         let maxN = doc.parts.map { doc.items(in: $0).count }.max() ?? 1
         VStack(spacing: 0) {
             // 檐口
@@ -342,10 +382,15 @@ struct ArchitectureMap: View {
 /// 一根带凹槽的立柱，进度从底部升起
 struct Pillar: View {
     let fill: Double
+    /// 已至高化的比例（尚未完成的书）：柱身下段浅金表示已有动画
+    var ready: Double = 1
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
                 RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.06))
+                if ready < 1 {
+                    RoundedRectangle(cornerRadius: 5).fill(Moon.gold.opacity(0.14)).frame(height: g.size.height * ready)
+                }
                 RoundedRectangle(cornerRadius: 5)
                     .fill(LinearGradient(colors: [Moon.gold.opacity(0.85), Moon.gold.opacity(0.45)], startPoint: .bottom, endPoint: .top))
                     .frame(height: g.size.height * fill)
@@ -505,5 +550,60 @@ struct HallChapterView: View {
         let items = doc.items(in: chapter)
         guard let i = items.firstIndex(of: it) else { return }
         playing = HallPlay(items: items, start: i)
+    }
+}
+
+
+// MARK: 至高馆书架
+
+struct SupremeLibraryView: View {
+    @State private var store = HallStore.shared
+    var body: some View {
+        let _ = store.rev
+        ZStack {
+            Backdrop()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("每一段都有手写动画、分步公式、数学分析、音标与经典评注。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    ForEach(supremeShelf, id: \.book) { entry in
+                        if let b = findBook(entry.book) {
+                            NavigationLink { SupremeHallView(book: b) } label: { shelfCard(b, notes: entry.notes) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("shelf.\(entry.book)")
+                        }
+                    }
+                }
+                .padding(18)
+            }
+        }
+        .navigationTitle("至高馆")
+        .navigationBarTitleDisplayMode(.large)
+        .task { for e in supremeShelf { await store.load(e.book) } }
+    }
+
+    private func shelfCard(_ b: Book, notes: String) -> some View {
+        let doc = store.docs[b.id]
+        let seen = HallProgress.seen(b.id)
+        let n = doc?.items.count ?? 0
+        let done = doc?.items.filter { seen.contains($0.p) }.count ?? 0
+        return HStack(spacing: 16) {
+            ProgressRing(value: Double(done) / Double(max(1, n)), lineWidth: 5)
+                .frame(width: 54, height: 54)
+                .overlay { Image(systemName: "crown.fill").font(.system(size: 15)).foregroundStyle(Moon.gold) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("《\(b.title)》").font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Color.primary)
+                Text(b.original).font(.caption).foregroundStyle(.secondary)
+                if let doc {
+                    Text("\(n)\(doc.total.map { " / \($0)" } ?? "") 段至高 · 已学 \(done) · \(notes)")
+                        .font(.caption2.monospacedDigit()).foregroundStyle(Color.primary.opacity(0.6))
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Moon.dim)
+        }
+        .padding(16)
+        .background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Moon.gold.opacity(0.18), lineWidth: 0.6))
     }
 }
