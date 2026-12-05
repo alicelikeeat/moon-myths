@@ -5,5 +5,6 @@ from lunyu_s3 import L3   # 公冶长、雍也
 from lunyu_s4 import L4   # 述而、泰伯
 from lunyu_s5 import L5   # 子罕、乡党
 from lunyu_s6 import L6   # 先进、颜渊
+from lunyu_s7 import L7   # 子路
 
-SUPREME = L1 + L2 + L3 + L4 + L5 + L6
+SUPREME = L1 + L2 + L3 + L4 + L5 + L6 + L7
