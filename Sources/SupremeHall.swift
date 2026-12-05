@@ -342,7 +342,7 @@ struct ArchitectureMap: View {
 
     private var partColumns: some View {
         let maxN = doc.parts.map { doc.items(in: $0).count }.max() ?? 1
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             // 檐口
             Capsule().fill(LinearGradient(colors: [Moon.gold.opacity(0.55), Moon.gold.opacity(0.25)], startPoint: .leading, endPoint: .trailing))
                 .frame(height: 6).padding(.horizontal, 4)
