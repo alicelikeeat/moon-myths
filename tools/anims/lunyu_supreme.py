@@ -10,4 +10,6 @@ from lunyu_s8 import L8   # 宪问
 from lunyu_s9 import L9   # 卫灵公、季氏
 from lunyu_s10 import L10  # 阳货、微子、子张、尧曰
 
+from lunyu_s11 import NEW  # 校订分章后新独立出来的各章（新段号）
+
 SUPREME = L1 + L2 + L3 + L4 + L5 + L6 + L7 + L8 + L9 + L10

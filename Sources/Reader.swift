@@ -120,13 +120,15 @@ final class TextStore {
 /// 书签与阅读位置（存在 UserDefaults）
 enum ReaderPrefs {
     static func bookmarks(_ id: String) -> Set<Int> {
-        Set((UserDefaults.standard.array(forKey: "bookmarks-\(id)") as? [Int]) ?? [])
+        if id.hasPrefix("lunyu") { HallProgress.migrateLunyu() }
+        return Set((UserDefaults.standard.array(forKey: "bookmarks-\(id)") as? [Int]) ?? [])
     }
     static func setBookmarks(_ id: String, _ s: Set<Int>) {
         UserDefaults.standard.set(Array(s).sorted(), forKey: "bookmarks-\(id)")
     }
     static func lastPosition(_ id: String) -> Int? {
-        UserDefaults.standard.object(forKey: "lastPos-\(id)") as? Int
+        if id.hasPrefix("lunyu") { HallProgress.migrateLunyu() }
+        return UserDefaults.standard.object(forKey: "lastPos-\(id)") as? Int
     }
     static func setLastPosition(_ id: String, _ p: Int) {
         UserDefaults.standard.set(p, forKey: "lastPos-\(id)")

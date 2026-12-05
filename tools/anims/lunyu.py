@@ -336,11 +336,23 @@ scene(491, "不知命，无以为君子也", [
     [beat("不知天命，就不能做君子"), beat("不知礼，无以立；不知言，无以知人"), beat("《论语》的最后一章", 7.5)], "知命 · 知礼 · 知言")
 
 # —— 至高版：替换同段的精讲 ——
-import anim as _anim
-from lunyu_supreme import SUPREME as _SUP
-_sp = {x["en"] for x in _SUP}
+import anim as _anim, json as _json
+from lunyu_supreme import SUPREME as _SUP, NEW as _NEW
+
+# 2026-12 校订后改为杨伯峻本 512 章：上面与至高版脚本里的段号仍按旧的 492 段写，统一换算成新段号
+_REMAP = {int(k): v for k, v in _json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lunyu_remap.json"))).items()}
+# 旧段拆开后，原动画讲的其实是后一章：挪过去，前一章另写
+_MOVE = {156: 159, 244: 255, 246: 259, 249: 264, 253: 269, 374: 392}
+def _new(i): return _MOVE.get(i, _REMAP[i])
+
+for x in _anim._scenes:
+    if isinstance(x["anchor"], int): x["anchor"] = _new(x["anchor"])
+_sp = {_new(x["en"]) for x in _SUP} | {x["en"] for x in _NEW}
 _anim._scenes[:] = [x for x in _anim._scenes if not (isinstance(x["anchor"], int) and x["anchor"] in _sp)]
-for x in _SUP:
+_seen = set()
+for x in _NEW + [{**x, "en": _new(x["en"])} for x in _SUP]:   # 新写的优先（合并章 372 用新版）
+    if x["en"] in _seen: continue
+    _seen.add(x["en"])
     scene(x["en"], x["title"], x["els"], x["beats"], x["cap"], formula=x["formula"],
           steps=x["steps"], analysis=x["analysis"], symbols=x.get("symbols"), tier="supreme")
 
