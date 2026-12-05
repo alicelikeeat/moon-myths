@@ -449,6 +449,12 @@ final class AnimStore {
         }
         return docs[id]
     }
+
+    /// 强制联网再取一次（发现缓存与目录不一致时用）
+    func reload(_ id: String) async -> AnimDoc? {
+        fetched.remove(id)
+        return await load(id)
+    }
 }
 
 // MARK: - 播放界面

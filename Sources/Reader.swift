@@ -56,6 +56,12 @@ final class TextStore {
     }
     private(set) var states: [String: State] = [:]
 
+    /// 段落编号改过的文本：设备上更早下载的旧版要作废重下（否则动画、进度会对错段）
+    static let revisions: [String: Int] = ["lunyu-zh": 2, "lunyu-en": 2]
+    private var outdated: Set<String> = []
+    /// 旧版刚被作废、需要自动重新下载
+    func needsRefresh(_ id: String) -> Bool { outdated.contains(id) }
+
     private let dir: URL = {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("texts", isDirectory: true)
@@ -76,6 +82,11 @@ final class TextStore {
     func loadCached(_ id: String) {
         if case .ready = states[id] { return }
         if case .downloading = states[id] { return }
+        if let need = Self.revisions[id], UserDefaults.standard.integer(forKey: "textRev-\(id)") < need,
+           FileManager.default.fileExists(atPath: file(id).path) {
+            try? FileManager.default.removeItem(at: file(id))
+            outdated.insert(id)
+        }
         let src = FileManager.default.fileExists(atPath: file(id).path) ? file(id) : Self.bundled("texts", id)
         if let src, let data = try? Data(contentsOf: src), let doc = try? JSONDecoder().decode(FullDoc.self, from: data) {
             states[id] = .ready(doc)
@@ -105,6 +116,8 @@ final class TextStore {
             let data = res.0
             let doc = try JSONDecoder().decode(FullDoc.self, from: data)
             try data.write(to: file(id), options: .atomic)
+            UserDefaults.standard.set(Self.revisions[id] ?? 0, forKey: "textRev-\(id)")
+            outdated.remove(id)
             states[id] = .ready(doc)
         } catch {
             states[id] = .failed("下载失败，请检查网络后重试。")
@@ -241,7 +254,8 @@ struct ReaderView: View {
         }
         .task {
             store.loadCached(textId)
-            if ProcessInfo.processInfo.arguments.contains("-autoDownload"), case .missing = store.states[textId] {
+            if ProcessInfo.processInfo.arguments.contains("-autoDownload") || store.needsRefresh(textId),
+               case .missing = store.states[textId] {
                 await store.download(textId)
             }
         }
