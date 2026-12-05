@@ -43,10 +43,10 @@ async function landing(main) {
         <a class="btn gold big" href="#/library">${icon('book', 18)} 在网页里阅读</a>
         <a class="btn big" href="#download">${icon('phone', 18)} 安装 iPhone 版</a>
       </div>
-      <div class="stats"><div><b>${works}</b><span>部原典</span></div><div><b>1,727</b><span>段至高动画</span></div><div><b>0</b><span>账号与服务器</span></div></div>
+      <div class="stats"><div><b>${works}</b><span>部原典</span></div><div><b>1,727</b><span>段手写动画</span></div><div><b>0</b><span>账号与服务器</span></div></div>
     </div>
     <div class="device glass">
-      <div class="dev-top"><span class="badge">${icon('crown', 12)} 至高</span><span class="dev-title">学而时习之</span></div>
+      <div class="dev-top"><span class="badge">${icon('crown', 12)}</span><span class="dev-title">学而时习之</span></div>
       <canvas class="dev-stage"></canvas>
       <div class="dev-text">子曰：「學而時習之，不亦說乎？有朋自遠方來，不亦樂乎？人不知而不慍，不亦君子乎？」</div>
       <div class="dev-formula"></div>
@@ -63,19 +63,19 @@ async function landing(main) {
     addEventListener('hashchange', stop)
   })
   main.append(h(`<div class="features">
-    <div class="feature"><div class="fi">${icon('crown', 22)}</div><h3>至高动画</h3><p>康德、《论语》、《道德经》逐段配有动画、形式化公式、数学分析与符号读法。</p></div>
+    <div class="feature"><div class="fi">${icon('crown', 22)}</div><h3>逐段动画</h3><p>康德、《论语》、《道德经》逐段配有动画、形式化公式、数学分析与符号读法。</p></div>
     <div class="feature"><div class="fi">${icon('globe', 22)}</div><h3>全球讨论</h3><p>针对每一段发表想法、回复、点赞。基于开放的 Nostr 网络，App 与网页互通。</p></div>
     <div class="feature"><div class="fi">${icon('library', 22)}</div><h3>${works} 部原典</h3><p>从先秦诸子到康德、尼采、希尔伯特，全部是公有领域的原文与经典译本。</p></div>
     <div class="feature"><div class="fi">${icon('unlock', 22)}</div><h3>免费开源</h3><p>没有广告、没有账号、没有服务器。代码与数据都在 GitHub 上公开。</p></div>
   </div>`))
   if (cat) {
-    main.append(h(`<h2 class="sec">至高馆</h2>`))
+    main.append(h(`<h2 class="sec">精读三书</h2>`))
     const shelf = h(`<div class="shelf"></div>`)
     for (const s of cat.supreme) {
       const w = cat.thinkers.flatMap(t => t.works.map(x => ({ ...x, who: t.name }))).find(x => x.id === s.book)
       if (!w) continue
       shelf.append(h(`<a class="cover supreme" href="#/read/${s.text}">
-        <span class="badge">${icon('crown', 12)} 至高</span>
+        <span class="badge">${icon('crown', 12)}</span>
         <div class="ct">${esc(w.title)}</div><div class="co">${esc(w.original)}</div>
         <div class="cw">${esc(w.who)} · ${esc(w.year)}</div><div class="cs">${esc(w.summary)}</div>
         <div class="cn">附 ${esc(s.notes)}</div></a>`))
@@ -121,7 +121,7 @@ async function library(main) {
         for (const w of t.works) {
           const sup = cat.supreme.some(s => s.book === w.id)
           sec.querySelector('.shelf').append(h(`<a class="cover ${sup ? 'supreme' : ''}" href="#/read/${w.texts[0].id}">
-            ${sup ? `<span class="badge">${icon('crown', 12)} 至高</span>` : ''}
+            ${sup ? `<span class="badge">${icon('crown', 12)}</span>` : ''}
             <div class="ct">${esc(w.title)}</div><div class="co">${esc(w.original)}</div>
             <div class="cw">${esc(t.name)} · ${esc(w.year)}</div></a>`))
         }
@@ -190,7 +190,7 @@ async function read(main, textId, jump) {
     for (let i = starts[cur]; i < starts[cur] + doc.sections[cur].paragraphs.length; i++) {
       const s = sceneOf.get(i)
       const el = h(`<div class="para ${s?.tier === 'supreme' ? 'supreme' : ''}" id="p${i}">
-        ${s?.tier === 'supreme' ? `<span class="pcrown" title="至高">${icon('crown', 13)}</span>` : ''}
+        ${s?.tier === 'supreme' ? `<span class="pcrown" title="精读">${icon('crown', 13)}</span>` : ''}
         <div class="ptext ${lang === 'zh' ? '' : 'en'}" lang="${lang}"></div><div class="pactions"></div></div>`)
       // 手机上点一下段落才展开操作条；电脑上悬停即可
       el.querySelector('.ptext').onclick = () => { if (!getSelection()?.toString()) { body.querySelectorAll('.para.open').forEach(x => x !== el && x.classList.remove('open')); el.classList.toggle('open') } }
@@ -235,7 +235,7 @@ async function read(main, textId, jump) {
 // —— 动画播放 ——
 let player
 function openPlayer(scene, text, tgt) {
-  const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)} 至高</span> ` : ''}${esc(scene.title)}</h2><button class="btn small icon" data-close aria-label="关闭">${icon('x', 16)}</button></div>
+  const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)}</span> ` : ''}${esc(scene.title)}</h2><button class="btn small icon" data-close aria-label="关闭">${icon('x', 16)}</button></div>
     <canvas class="stage"></canvas>
     <div class="controls"><button class="btn small icon" data-play aria-label="暂停">${icon('pause', 15)}</button><div class="dots"></div><button class="btn small" data-discuss>${icon('message', 15)} 讨论</button></div>
     ${scene.formula ? `<div class="formula">${esc(scene.formula)}</div>` : ''}

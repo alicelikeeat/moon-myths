@@ -251,3 +251,5 @@ aside.toc { display: none }
 }
 .post .acts button { display: inline-flex; align-items: center; gap: 5px }
 .sheet .bar h2 { display: flex; align-items: center; gap: 8px }
+
+.badge:has(> .ic:only-child) { padding: 3px 7px }
