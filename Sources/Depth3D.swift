@@ -448,6 +448,22 @@ func render3D(_ prims: [Prim], _ ctx: inout GraphicsContext, _ size: CGSize, cam
     }
     texts.sort { $0.0 < $1.0 }
     for (_, s, p, c, size, serif) in texts {
+        if tier == .supreme && size <= 15 && !s.isEmpty {
+            // 至高：标签放进一枚玻璃胶囊，衬线字
+            let txt = ctx.resolve(Text(s).font(.system(size: size, weight: .medium, design: .serif)).foregroundColor(c))
+            let m = txt.measure(in: CGSize(width: 600, height: 60))
+            let r = CGRect(x: p.x - m.width / 2 - 9, y: p.y - m.height / 2 - 4, width: m.width + 18, height: m.height + 8)
+            let cap = Path(roundedRect: r, cornerRadius: r.height / 2)
+            ctx.fill(cap, with: .color(Color.black.opacity(0.06)))
+            ctx.fill(Path(roundedRect: r.offsetBy(dx: 0, dy: -0.5), cornerRadius: r.height / 2),
+                     with: .linearGradient(Gradient(colors: [Color(uiColor: .systemBackground).opacity(0.78), Color(uiColor: .systemBackground).opacity(0.5)]),
+                                           startPoint: CGPoint(x: r.midX, y: r.minY), endPoint: CGPoint(x: r.midX, y: r.maxY)))
+            ctx.stroke(cap, with: .linearGradient(Gradient(colors: [Color.white.opacity(0.9), Color.primary.opacity(0.10)]),
+                                                  startPoint: CGPoint(x: r.midX, y: r.minY), endPoint: CGPoint(x: r.midX, y: r.maxY)), lineWidth: 0.7)
+            ctx.draw(txt, at: p)
+            cache?.labels.append((s, p))
+            continue
+        }
         if fine {
             ctx.draw(Text(s).font(.system(size: size, weight: serif ? .regular : .medium, design: serif ? .serif : .rounded)).foregroundColor(Color.black.opacity(0.18)),
                      at: CGPoint(x: p.x + 1.2, y: p.y + 1.8))

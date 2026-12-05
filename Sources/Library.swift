@@ -71,6 +71,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showMyRatings = false
     @State private var showSearch = ProcessInfo.processInfo.arguments.contains("-openSearch")
+    @State private var showHall = ProcessInfo.processInfo.arguments.contains("-hall")
     @State private var demoSheet: Thinker?
     @AppStorage("homeStyle") private var style = "tree"
     @AppStorage("home3D") private var home3D = false
@@ -99,6 +100,9 @@ struct HomeView: View {
                 }
                 .id(style + (home3D ? "3d" : "") + nameLang + (blindMode ? "b\(ratingsRev)" : ""))
                 .transition(.opacity)
+            }
+            .navigationDestination(isPresented: $showHall) {
+                if let b = findBook("kant-cpr") { SupremeHallView(book: b) }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -131,6 +135,10 @@ struct HomeView: View {
                         }
                         .accessibilityIdentifier("home.blindBadge")
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("至高馆", systemImage: "crown") { showHall = true }
+                        .accessibilityIdentifier("home.hall")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("搜索", systemImage: "magnifyingglass") { showSearch = true }
