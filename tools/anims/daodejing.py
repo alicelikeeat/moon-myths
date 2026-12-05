@@ -548,4 +548,13 @@ scene(81, "既以与人己愈多", [
     [beat("信言不美，美言不信"), beat("圣人不积，处处给予"), beat("给人越多，自己越多：为而不争", 7.5, set={"sage": {"r": 24}})],
     "天之道，利而不害")
 
+# —— 至高版：替换同章的精讲 ——
+import anim as _anim
+from ddj_supreme import SUPREME as _SUP
+_sp = {x["en"] for x in _SUP}
+_anim._scenes[:] = [x for x in _anim._scenes if not (isinstance(x["anchor"], int) and x["anchor"] in _sp)]
+for x in _SUP:
+    scene(x["en"], x["title"], x["els"], x["beats"], x["cap"], formula=x["formula"],
+          steps=x["steps"], analysis=x["analysis"], symbols=x.get("symbols"), tier="supreme")
+
 save("daodejing-zh", skip=lambda i, p: i == 0)

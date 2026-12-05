@@ -57,7 +57,11 @@ def lunyu_parts():
     return [("上论", "Upper Analects · Books 1–10", "scroll", ch[:10]),
             ("下论", "Lower Analects · Books 11–20", "books.vertical", ch[10:])]
 
-BOOKS = {"kant-cpr-en": ("kant-cpr", KANT), "lunyu-zh": ("lunyu", None)}
+def g(a, b): return (f"第{a}–{b}章", f"Chapters {a}–{b}", a, b)
+DDJ = [("道经", "Dao Jing · 1–37", "circle.dotted", [g(1, 9), g(10, 18), g(19, 27), g(28, 37)]),
+       ("德经", "De Jing · 38–81", "drop", [g(38, 46), g(47, 55), g(56, 64), g(65, 73), g(74, 81)])]
+
+BOOKS = {"kant-cpr-en": ("kant-cpr", KANT), "lunyu-zh": ("lunyu", None), "daodejing-zh": ("daodejing", DDJ)}
 
 def norm(s): return re.sub(r"\s+", " ", s)
 
@@ -80,6 +84,7 @@ def build(tid):
         {"title": t, "en": en, "icon": ic,
          "chapters": [{"title": ct, "en": ce, "from": a, "to": b} for ct, ce, a, b in chs]}
         for t, en, ic, chs in parts], "items": items}
+    if tid == "daodejing-zh": out["total"] = 81
     covered = sum(1 for it in items if any(c[2] <= it["p"] <= c[3] for _, _, _, chs in parts for c in chs))
     json.dump(out, open(os.path.join(ROOT, "anims", f"{tid}.hall.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"{tid}: {len(items)} 段至高，{covered} 段已归入章节")
