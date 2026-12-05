@@ -41,7 +41,6 @@ struct SupremePlayer: View {
         .onAppear { store.mark(book.id, it.p) }
         .onChange(of: index) { _, i in store.mark(book.id, items[i].p) }
         .statusBarHidden(immersive)
-        .accessibilityIdentifier("player.root")
     }
 
     private func go(_ d: Int) {

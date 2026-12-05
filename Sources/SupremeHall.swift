@@ -143,7 +143,6 @@ struct SupremeHallView: View {
         .fullScreenCover(item: $playing) { pl in
             if let doc = store.docs[book.id] { SupremePlayer(book: book, doc: doc, items: pl.items, index: pl.start) }
         }
-        .accessibilityIdentifier("hall.root")
     }
 
     @ViewBuilder
