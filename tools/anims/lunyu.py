@@ -335,4 +335,13 @@ scene(491, "不知命，无以为君子也", [
     N("a", 0.2, 0.45, "知命", "gold", 13), N("b", 0.5, 0.45, "知礼", "gold", 13, at=1), N("c", 0.8, 0.45, "知言", "gold", 13, at=1)],
     [beat("不知天命，就不能做君子"), beat("不知礼，无以立；不知言，无以知人"), beat("《论语》的最后一章", 7.5)], "知命 · 知礼 · 知言")
 
+# —— 至高版：替换同段的精讲 ——
+import anim as _anim
+from lunyu_supreme import SUPREME as _SUP
+_sp = {x["en"] for x in _SUP}
+_anim._scenes[:] = [x for x in _anim._scenes if not (isinstance(x["anchor"], int) and x["anchor"] in _sp)]
+for x in _SUP:
+    scene(x["en"], x["title"], x["els"], x["beats"], x["cap"], formula=x["formula"],
+          steps=x["steps"], analysis=x["analysis"], symbols=x.get("symbols"), tier="supreme")
+
 save("lunyu-zh")

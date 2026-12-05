@@ -41,12 +41,29 @@ KANT = [
     ("纯粹理性的建筑术", "Architectonic", 1302, 1329),
     ("纯粹理性的历史", "History", 1330, 1338)]),
 ]
-BOOKS = {"kant-cpr-en": ("kant-cpr", KANT)}
+PIAN = [("学而", "Xue Er"), ("为政", "Wei Zheng"), ("八佾", "Ba Yi"), ("里仁", "Li Ren"), ("公冶长", "Gongye Chang"),
+        ("雍也", "Yong Ye"), ("述而", "Shu Er"), ("泰伯", "Tai Bo"), ("子罕", "Zi Han"), ("乡党", "Xiang Dang"),
+        ("先进", "Xian Jin"), ("颜渊", "Yan Yuan"), ("子路", "Zi Lu"), ("宪问", "Xian Wen"), ("卫灵公", "Wei Ling Gong"),
+        ("季氏", "Ji Shi"), ("阳货", "Yang Huo"), ("微子", "Wei Zi"), ("子张", "Zi Zhang"), ("尧曰", "Yao Yue")]
+NUM = "一二三四五六七八九十"
+def cn(i): return NUM[i - 1] if i <= 10 else ("十" + (NUM[i - 11] if i > 10 and i != 20 else "")) if i < 20 else "二十"
+
+def lunyu_parts():
+    text = json.load(open(os.path.join(ROOT, "texts", "lunyu-zh.json")))
+    rng, n = [], 0
+    for sec in text["sections"]:
+        rng.append((n, n + len(sec["paragraphs"]) - 1)); n += len(sec["paragraphs"])
+    ch = [(f"{z}第{cn(i + 1)}", f"{e} · Book {i + 1}", a, b) for i, ((z, e), (a, b)) in enumerate(zip(PIAN, rng))]
+    return [("上论", "Upper Analects · Books 1–10", "scroll", ch[:10]),
+            ("下论", "Lower Analects · Books 11–20", "books.vertical", ch[10:])]
+
+BOOKS = {"kant-cpr-en": ("kant-cpr", KANT), "lunyu-zh": ("lunyu", None)}
 
 def norm(s): return re.sub(r"\s+", " ", s)
 
 def build(tid):
     book, parts = BOOKS[tid]
+    if parts is None: parts = lunyu_parts()
     text = json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))
     paras = [norm(p) for s in text["sections"] for p in s["paragraphs"]]
     anim = json.load(open(os.path.join(ROOT, "anims", f"{tid}.json")))
@@ -59,7 +76,7 @@ def build(tid):
         seen.add(p)
         items.append({"p": p, "s": si, "t": sc["title"], "f": sc.get("formula", "")})
     items.sort(key=lambda x: x["p"])
-    out = {"book": book, "text": tid, "parts": [
+    out = {"book": book, "text": tid, "total": len(paras), "parts": [
         {"title": t, "en": en, "icon": ic,
          "chapters": [{"title": ct, "en": ce, "from": a, "to": b} for ct, ce, a, b in chs]}
         for t, en, ic, chs in parts], "items": items}
