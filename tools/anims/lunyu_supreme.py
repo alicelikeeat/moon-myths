@@ -8,5 +8,6 @@ from lunyu_s6 import L6   # 先进、颜渊
 from lunyu_s7 import L7   # 子路
 from lunyu_s8 import L8   # 宪问
 from lunyu_s9 import L9   # 卫灵公、季氏
+from lunyu_s10 import L10  # 阳货、微子、子张、尧曰
 
-SUPREME = L1 + L2 + L3 + L4 + L5 + L6 + L7 + L8 + L9
+SUPREME = L1 + L2 + L3 + L4 + L5 + L6 + L7 + L8 + L9 + L10
