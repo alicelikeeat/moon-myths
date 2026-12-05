@@ -3,10 +3,17 @@ options:
   bundleIdPrefix: com.alicelikeeat
   deploymentTarget:
     iOS: "26.0"
+packages:
+  P256K:
+    url: https://github.com/21-DOT-DEV/swift-secp256k1
+    exactVersion: 0.25.1
 targets:
   Pure:
     type: application
     platform: iOS
+    dependencies:
+      - package: P256K
+        product: P256K
     sources:
       - path: Sources
       - path: Bundled          # 离线版：构建时把全文和动画放进来；普通版没有这个文件夹

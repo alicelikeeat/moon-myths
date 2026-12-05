@@ -332,6 +332,7 @@ private struct ReaderContent: View {
     @State private var translateReq: TranslateRequest?
     @State private var eudicMissing = false
     @State private var glossOn = ProcessInfo.processInfo.arguments.contains("-gloss")
+    @State private var discussing: DiscussionTarget?
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
@@ -404,6 +405,7 @@ private struct ReaderContent: View {
                 guard paras.isEmpty else { return }
                 for lang in targets { translator(lang).setup(textId: doc.id, sourceLang: doc.lang) }
                 build()
+                Task { await DiscussionStore.shared.loadBook(doc.id) }   // 全球讨论：每段的评论数
                 bookmarks = ReaderPrefs.bookmarks(doc.id)
                 try? await Task.sleep(for: .milliseconds(150))
                 if let p = paragraph, p < paras.count {
@@ -458,6 +460,7 @@ private struct ReaderContent: View {
             if glossOn { GlossCard(engine: gloss) }
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .sheet(item: $discussing) { t in DiscussionView(target: t) }
         .onChange(of: gloss.detailRequest?.id) { _, _ in
             if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
         }
@@ -592,6 +595,7 @@ private struct ReaderContent: View {
                         basicScene(text: p.text, lang: doc.lang, score: animScores.indices.contains(p.id) ? animScores[p.id] : nil)
                     }
                 }
+                DiscussButton(target: DiscussionTarget(textId: doc.id, text: p.text, title: doc.title)) { discussing = $0 }
             }
             .onAppear { for lang in targets { translator(lang).request(p.id, p.text) } }
         }
