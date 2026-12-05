@@ -96,6 +96,13 @@ func animColor(_ name: String) -> Color {
     }
 }
 
+/// 带一点回弹的缓出（0→1，中途略微超过 1）
+func backOut(_ x: Double) -> Double {
+    let c1 = 1.70158, c3 = c1 + 1
+    let u = min(1, max(0, x)) - 1
+    return 1 + c3 * u * u * u + c1 * u * u
+}
+
 /// 预先算好每一拍的状态，绘制时只做插值
 final class SceneRuntime: DragSurface {
     /// 用户拖动过的元素：位移（像素）
@@ -123,6 +130,7 @@ final class SceneRuntime: DragSurface {
     private let states: [[String: ElState]]      // states[b] = 第 b 拍结束时
     private let initial: [String: ElState]
     let durations: [Double]
+    private var activeSets: [Set<String>] = []
 
     init(_ scene: AnimScene) {
         self.scene = scene
@@ -161,6 +169,13 @@ final class SceneRuntime: DragSurface {
             all.append(cur)
         }
         states = all
+        activeSets = scene.beats.enumerated().map { b, beat in
+            var a = Set(beat.pulse ?? [])
+            for e in scene.elements where (e.at ?? 0) == b && e.kind != "arrow" && e.kind != "text" { a.insert(e.id) }
+            for id in (beat.set ?? [:]).keys { a.insert(id) }
+            // 只有一部分元素是主角时才聚焦；全体出场的一拍不推镜头
+            return a.count * 3 > scene.elements.count * 2 ? [] : a
+        }
     }
 
     func draw(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double) {
@@ -172,6 +187,18 @@ final class SceneRuntime: DragSurface {
         let to = states[b]
         let pulse = Set(scene.beats[b].pulse ?? [])
         let geo = scene.geo ?? false
+        // 至高：镜头推近这一拍的主角（新出现、被强调、被改动的元素），其余元素退到景深里
+        let sup = scene.supreme
+        let actives = sup ? activeSets[b] : []
+        let zf = sup && !actives.isEmpty ? smooth(min(1, p / 0.5)) * (1 - smooth(max(0, (p - 0.86) / 0.14))) : 0
+        let zoom = 1 + 0.10 * zf
+        let focus: (Double, Double) = {
+            guard sup, !actives.isEmpty else { return (0.5, 0.5) }
+            let pts = actives.compactMap { to[$0] }.filter { $0.opacity > 0.05 }
+            guard !pts.isEmpty else { return (0.5, 0.5) }
+            let fx = pts.map(\.x).reduce(0, +) / Double(pts.count), fy = pts.map(\.y).reduce(0, +) / Double(pts.count)
+            return (min(0.68, max(0.32, fx)), min(0.66, max(0.34, fy)))
+        }()
         let S = min(W - 40, H - 110), gx = (W - S) / 2, gy = 48 + (H - 110 - S) / 2
 
         func mix(_ id: String) -> ElState? {
@@ -191,6 +218,15 @@ final class SceneRuntime: DragSurface {
                 let rad = e.or ?? 60
                 s.x = cx + cos(ang) * rad / W
                 s.y = cy + sin(ang) * rad * 0.8 / H
+            }
+            if sup {
+                // 新出现的节点带一点回弹地“弹出来”
+                if a.opacity < 0.05 && c.opacity > 0.9 { s.r *= 0.35 + 0.65 * backOut(k) }
+                // 景深：不是主角的元素淡一些
+                if zf > 0, !actives.contains(id), kinds[id]?.kind != "arrow" { s.opacity *= 1 - 0.38 * zf }
+                // 镜头推近
+                s.x = focus.0 + (s.x - focus.0) * zoom; s.y = focus.1 + (s.y - focus.1) * zoom
+                s.r *= zoom; s.w *= zoom; s.h *= zoom
             }
             return s
         }
@@ -358,6 +394,11 @@ final class SceneRuntime: DragSurface {
                 let f = fract(t * 0.35 + Double(j) / 3)
                 blob(&ctx, x0 + ux * full * f, y0 + uy * full * f, 2.6, col.opacity(sin(f * .pi)))
             }
+        }
+        if scene.supreme && grow > 0.02 && grow < 0.97 {
+            // 至高：箭头像笔画一样写出来，笔尖带一点金光
+            blob(&ctx, x1, y1, 5, Moon.gold.opacity(0.25))
+            blob(&ctx, x1, y1, 2.4, Moon.gold.opacity(0.9))
         }
         if grow > 0.9 {
             let hx = -ux * 9, hy = -uy * 9

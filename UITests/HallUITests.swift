@@ -11,11 +11,11 @@ final class HallUITests: XCTestCase {
         let ch = app.descendants(matching: .any)["hall.chapter.168"].firstMatch
         for _ in 0..<6 where !ch.isHittable { app.swipeUp() }
         ch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["hall.item.168"].waitForExistence(timeout: 10) || app.buttons.count > 3)
         let att2 = XCTAttachment(screenshot: app.screenshot()); att2.name = "chapter"; att2.lifetime = .keepAlways; add(att2)
-        let first = app.descendants(matching: .any)["hall.item.168"].firstMatch
-        if first.waitForExistence(timeout: 10) { first.tap() }
-        XCTAssertTrue(app.descendants(matching: .any)["player.stage"].waitForExistence(timeout: 20))
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hall.item.'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["player.close"].waitForExistence(timeout: 20))
         sleep(3)
         shot(app, "player")
         app.descendants(matching: .any)["player.tab.数学"].firstMatch.tap(); sleep(2); shot(app, "player-math")
