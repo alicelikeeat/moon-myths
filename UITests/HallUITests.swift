@@ -13,5 +13,18 @@ final class HallUITests: XCTestCase {
         ch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["hall.item.168"].waitForExistence(timeout: 10) || app.buttons.count > 3)
         let att2 = XCTAttachment(screenshot: app.screenshot()); att2.name = "chapter"; att2.lifetime = .keepAlways; add(att2)
+        let first = app.descendants(matching: .any)["hall.item.168"].firstMatch
+        if first.waitForExistence(timeout: 10) { first.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["player.stage"].waitForExistence(timeout: 20))
+        sleep(3)
+        shot(app, "player")
+        app.descendants(matching: .any)["player.tab.数学"].firstMatch.tap(); sleep(2); shot(app, "player-math")
+        app.descendants(matching: .any)["player.tab.符号"].firstMatch.tap(); sleep(1); shot(app, "player-symbols")
+        app.descendants(matching: .any)["player.next"].firstMatch.tap(); sleep(2); shot(app, "player-next")
+        app.descendants(matching: .any)["player.immersive"].firstMatch.tap(); sleep(2); shot(app, "player-immersive")
+    }
+
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
 }

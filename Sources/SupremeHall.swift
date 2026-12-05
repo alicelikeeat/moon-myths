@@ -98,12 +98,11 @@ final class HallStore {
     func mark(_ book: String, _ p: Int) { HallProgress.mark(book, p); rev += 1 }
 }
 
-/// 正在播放的段落
+/// 正在播放：一串段落与起点
 struct HallPlay: Identifiable {
-    let item: HallDoc.Item
-    let scene: AnimScene
-    let text: String
-    var id: Int { item.p }
+    let items: [HallDoc.Item]
+    let start: Int
+    var id: Int { items[start].p }
 }
 
 // MARK: 首页
@@ -136,9 +135,8 @@ struct SupremeHallView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索标题或公式")
         .task { await store.load(book.id) }
-        .sheet(item: $playing) { pl in
-            ParagraphAnimSheet(scene: pl.scene, text: pl.text, lang: "en")
-                .onAppear { store.mark(book.id, pl.item.p) }
+        .fullScreenCover(item: $playing) { pl in
+            if let doc = store.docs[book.id] { SupremePlayer(book: book, doc: doc, items: pl.items, index: pl.start) }
         }
         .accessibilityIdentifier("hall.root")
     }
@@ -284,9 +282,8 @@ struct SupremeHallView: View {
     }
 
     private func play(_ it: HallDoc.Item) {
-        guard let sc = store.scene(book.id, it) else { return }
-        let text = store.paragraph(book.id, it.p) ?? sc.anchor
-        playing = HallPlay(item: it, scene: sc, text: text)
+        guard let doc = store.docs[book.id], let i = doc.items.firstIndex(of: it) else { return }
+        playing = HallPlay(items: doc.items, start: i)
     }
 }
 
@@ -495,14 +492,14 @@ struct HallChapterView: View {
                 }
             }
         }
-        .sheet(item: $playing) { pl in
-            ParagraphAnimSheet(scene: pl.scene, text: pl.text, lang: "en")
-                .onAppear { store.mark(book.id, pl.item.p) }
+        .fullScreenCover(item: $playing) { pl in
+            SupremePlayer(book: book, doc: doc, items: pl.items, index: pl.start)
         }
     }
 
     private func play(_ it: HallDoc.Item) {
-        guard let sc = store.scene(book.id, it) else { return }
-        playing = HallPlay(item: it, scene: sc, text: store.paragraph(book.id, it.p) ?? sc.anchor)
+        let items = doc.items(in: chapter)
+        guard let i = items.firstIndex(of: it) else { return }
+        playing = HallPlay(items: items, start: i)
     }
 }

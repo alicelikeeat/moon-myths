@@ -438,6 +438,7 @@ struct CommentaryBox: View {
     /// 选中文字后的“翻译”“欧路词典”
     var onTranslate: (String) -> Void = { _ in }
     var onEudic: (String) -> Void = { _ in }
+    var startOpen = false
     @State private var open = false
     @State private var translating: String?
     @State private var shown: Set<String> = []          // 已展开中文译文的来源
@@ -516,6 +517,7 @@ struct CommentaryBox: View {
                 }
             }
         }
+        .onAppear { if startOpen { open = true } }
         .translationPresentation(isPresented: Binding(get: { translating != nil }, set: { if !$0 { translating = nil } }),
                                  text: translating ?? "")
     }
