@@ -44,14 +44,18 @@ struct HallDoc: Codable {
 /// 学习进度：看过哪些段、最后看到哪里
 enum HallProgress {
     static func seen(_ book: String) -> Set<Int> {
-        Set((UserDefaults.standard.array(forKey: "hallSeen-\(book)") as? [Int]) ?? [])
+        if book == "lunyu" { migrateLunyu() }
+        return Set((UserDefaults.standard.array(forKey: "hallSeen-\(book)") as? [Int]) ?? [])
     }
     static func mark(_ book: String, _ p: Int) {
         var s = seen(book); s.insert(p)
         UserDefaults.standard.set(Array(s).sorted(), forKey: "hallSeen-\(book)")
         UserDefaults.standard.set(p, forKey: "hallLast-\(book)")
     }
-    static func last(_ book: String) -> Int? { UserDefaults.standard.object(forKey: "hallLast-\(book)") as? Int }
+    static func last(_ book: String) -> Int? {
+        if book == "lunyu" { migrateLunyu() }
+        return UserDefaults.standard.object(forKey: "hallLast-\(book)") as? Int
+    }
 }
 
 @Observable

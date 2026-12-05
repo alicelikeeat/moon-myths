@@ -164,8 +164,13 @@ final class Translator {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("translations", isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d.appendingPathComponent("\(id)-\(target).json")
+        // 文本重排过段落的（如《论语》2026-12 校订分章），按段号缓存的旧译文会错位：换个文件名重新翻译
+        let rev = revisions[id].map { "-r\($0)" } ?? ""
+        return d.appendingPathComponent("\(id)\(rev)-\(target).json")
     }
+
+    /// 段落编号发生变化的文本及其修订号
+    private static let revisions: [String: Int] = ["lunyu-zh": 2, "lunyu-en": 2]
 
     private static func load(_ id: String, _ target: String) -> [Int: String] {
         guard let data = try? Data(contentsOf: file(id, target)),
