@@ -33,7 +33,7 @@ struct SupremeBanner: View {
     var body: some View {
         let i = store.info[book.id]
         NavigationLink {
-            BookReaderView(book: book, initialText: supremeBooks[book.id])
+            SupremeHallView(book: book)
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -43,7 +43,7 @@ struct SupremeBanner: View {
                         .frame(width: 42, height: 42)
                         .glassEffect(Glass.regular.tint(Moon.gold.opacity(0.3)), in: .circle)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("至高版").font(.system(size: 20, weight: .semibold, design: .serif))
+                        Text("至高馆").font(.system(size: 20, weight: .semibold, design: .serif))
                         Text("逐段手写动画 · 随节拍点亮的公式 · 数学分析 · Kemp Smith 评注")
                             .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
                     }
