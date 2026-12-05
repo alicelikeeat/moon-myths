@@ -491,9 +491,23 @@ struct PlayerPage: View {
             if notes.isEmpty {
                 Text("这一段暂无评注。").font(.callout).foregroundStyle(.secondary)
             } else {
-                CommentaryBox(notes: notes, info: notesInfo, gloss: gloss, glossOn: false, para: item.p,
-                              onTranslate: { translateReq = TranslateRequest(text: $0, docLang: docLang) },
-                              onEudic: { DictPiP.shared.show($0) }, startOpen: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    // 评注也能逐字翻译：和原文共用同一个开关与释义语言
+                    if glossOn && !textOnly {
+                        GlossLanguageBar(engine: gloss) { withAnimation(.smooth) { glossOn = false; gloss.dismiss() } }
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    Button { withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.dismiss() } } } label: {
+                        Label("逐字翻译", systemImage: glossOn ? "character.bubble.fill" : "character.bubble")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.glass)
+                    .tint(glossOn ? Moon.gold : nil)
+                    .accessibilityIdentifier("player.notes.gloss")
+                    CommentaryBox(notes: notes, info: notesInfo, gloss: gloss, glossOn: glossOn, para: item.p,
+                                  onTranslate: { translateReq = TranslateRequest(text: $0, docLang: docLang) },
+                                  onEudic: { DictPiP.shared.show($0) }, startOpen: true)
+                }
             }
         }
     }
