@@ -102,7 +102,7 @@ struct HomeView: View {
                 .transition(.opacity)
             }
             .navigationDestination(isPresented: $showHall) {
-                if let b = findBook("kant-cpr") { SupremeHallView(book: b) }
+                SupremeLibraryView()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

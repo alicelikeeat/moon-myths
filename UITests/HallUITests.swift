@@ -5,6 +5,10 @@ final class HallUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-hall"]
         app.launch()
+        let shelf = app.descendants(matching: .any)["shelf.kant-cpr"].firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 60))
+        shot(app, "shelf")
+        shelf.tap()
         XCTAssertTrue(app.descendants(matching: .any)["hall.continue"].waitForExistence(timeout: 60))
         XCTAssertTrue(app.descendants(matching: .any)["hall.map"].exists)
         let att = XCTAttachment(screenshot: app.screenshot()); att.name = "hall"; att.lifetime = .keepAlways; add(att)
@@ -33,5 +37,26 @@ final class HallUITests: XCTestCase {
 
     private func shot(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+}
+
+final class HallLunyuUITests: XCTestCase {
+    func testLunyuHall() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-hall"]
+        app.launch()
+        let shelf = app.descendants(matching: .any)["shelf.lunyu"].firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 60))
+        shelf.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["hall.continue"].waitForExistence(timeout: 60))
+        app.descendants(matching: .any)["hall.continue"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["player.close"].waitForExistence(timeout: 20))
+        let lang = app.descendants(matching: .any)["anim.lang"].firstMatch
+        XCTAssertTrue(lang.exists)
+        lang.tap()
+        let en = app.buttons["English"].firstMatch
+        if en.waitForExistence(timeout: 5) { en.tap() }
+        sleep(6)
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "lunyu-en"; a.lifetime = .keepAlways; add(a)
     }
 }

@@ -462,6 +462,9 @@ struct ParagraphAnimSheet: View {
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
     @State private var eudicMissing = false
+    @State private var shown: AnimScene
+    @State private var busy = false
+    @AppStorage("animLang") private var animLang = "zh"
     @Environment(\.dismiss) private var dismiss
 
     init(scene: AnimScene, text: String, lang: String = "en") {
@@ -469,6 +472,7 @@ struct ParagraphAnimSheet: View {
         self.text = text
         self.lang = lang
         _runtime = State(initialValue: SceneRuntime(scene))
+        _shown = State(initialValue: scene)
     }
 
     var body: some View {
@@ -477,17 +481,21 @@ struct ParagraphAnimSheet: View {
                 Backdrop()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(scene.title)
-                            .font(.system(size: 24, weight: .semibold, design: .serif))
-                            .foregroundStyle(Color.primary)
+                        HStack(alignment: .top) {
+                            Text(shown.title)
+                                .font(.system(size: 24, weight: .semibold, design: .serif))
+                                .foregroundStyle(Color.primary)
+                            Spacer(minLength: 8)
+                            AnimLangMenu(busy: busy)
+                        }
                         Stage(height: 380) {
-                            LiveCanvas(clock: clock, surface: runtime, tier: scene.supreme ? .supreme : (scene.hasEffects ? .refined : .pro)) { ctx, size, t in
+                            LiveCanvas(clock: clock, surface: runtime, tier: shown.supreme ? .supreme : (shown.hasEffects ? .refined : .pro)) { ctx, size, t in
                                 runtime.draw(&ctx, size, t)
                             }
                         }
                         .playbackControls(clock)
-                        if scene.formula != nil || scene.analysis != nil {
-                            ParagraphMathPanel(scene: scene, clock: clock, durations: runtime.durations,
+                        if shown.formula != nil || shown.analysis != nil {
+                            ParagraphMathPanel(scene: shown, clock: clock, durations: runtime.durations,
                                                onTranslate: { translateReq = TranslateRequest(text: $0, docLang: "zh") },
                                                onEudic: eudic)
                         }
@@ -506,11 +514,11 @@ struct ParagraphAnimSheet: View {
                             .accessibilityIdentifier("anim.translate")
                         }
                         .padding(14)
-                        .padding(.top, scene.supreme ? 12 : 0)
+                        .padding(.top, shown.supreme ? 12 : 0)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassEffect(.regular, in: .rect(cornerRadius: 18))
                         .overlay(alignment: .topTrailing) {
-                            if scene.supreme { SupremeCrown().padding(6) }
+                            if shown.supreme { SupremeCrown().padding(6) }
                         }
                     }
                     .padding(20)
@@ -524,6 +532,16 @@ struct ParagraphAnimSheet: View {
             }
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .task(id: animLang) {
+            let target = AnimLang(rawValue: animLang) ?? .zh
+            busy = target != .zh
+            let tr = await AnimTranslator.shared.translate(scene, to: target) ?? scene
+            busy = false
+            if tr.title != shown.title || tr.beats.first?.headline != shown.beats.first?.headline {
+                shown = tr
+                runtime = SceneRuntime(tr)
+            }
+        }
         .alert("没有找到欧路词典", isPresented: $eudicMissing) { Button("好") {} } message: { Text("请先在 App Store 安装“欧路词典”，再从这里查词。") }
     }
 
