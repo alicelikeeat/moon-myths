@@ -327,6 +327,9 @@ private struct ReaderContent: View {
     @State private var animScores: [Int] = []
     @State private var basicAnims = false
     @State private var comments: CommentDoc?
+    /// 白话版：段落指纹 → 白话译文与一句话要点
+    @State private var plain: [Int: PlainItem] = [:]
+    @AppStorage("plainMode") private var plainMode = "both"     // orig 原文 / both 对照 / plain 白话
     @State private var playing: AnimPlay?
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
@@ -416,6 +419,11 @@ private struct ReaderContent: View {
                     proxy.scrollTo(last, anchor: .top)
                 }
                 comments = await CommentStore.shared.load(doc.id)
+                if let pd = await PlainStore.shared.load(doc.id) {
+                    var m: [Int: PlainItem] = [:]
+                    for p in paras { if let it = pd.items[Nostr.fingerprint(p.text)] { m[p.id] = it } }
+                    plain = m
+                }
                 if let ad = await AnimStore.shared.load(doc.id) {
                     var m: [Int: AnimScene] = [:]
                     for s in ad.scenes { if let i = firstMatch(s.anchor), m[i] == nil { m[i] = s } }
@@ -437,6 +445,14 @@ private struct ReaderContent: View {
                 if !supremeItems.isEmpty {
                     Button("至高目录", systemImage: "crown") { sheet = .supreme }
                         .accessibilityIdentifier("reader.supreme")
+                }
+                if !plain.isEmpty {
+                    Menu {
+                        Picker("读法", selection: $plainMode) {
+                            Text("原文").tag("orig"); Text("对照（原文 + 白话）").tag("both"); Text("只看白话").tag("plain")
+                        }
+                    } label: { Label("白话", systemImage: plainMode == "orig" ? "text.quote" : "text.bubble.fill") }
+                    .accessibilityIdentifier("reader.plain")
                 }
                 Menu {
                     Button("放大字号", systemImage: "plus") { fontSize = min(28, fontSize + 1) }
@@ -536,8 +552,11 @@ private struct ReaderContent: View {
                     GlossParagraph(para: p.id, text: hideOriginal ? (translator(targets.first ?? "zh").text(for: p.id) ?? p.text) : p.text,
                                    docLang: hideOriginal && translator(targets.first ?? "zh").text(for: p.id) != nil ? (targets.first ?? "zh") : doc.lang,
                                    fontSize: fontSize, engine: gloss)
-                } else if !hideOriginal {
+                } else if !hideOriginal && !(plainMode == "plain" && plain[p.id] != nil) {
                     selectable(p.text, p: p, marked: marked, size: fontSize, serif: true, opacity: 0.9, spacing: fontSize * 0.35)
+                }
+                if plainMode != "orig", let pl = plain[p.id] {
+                    PlainBlock(item: pl, fontSize: fontSize, alone: plainMode == "plain")
                 }
                 ForEach(targets, id: \.self) { lang in
                     let t = translator(lang).text(for: p.id)

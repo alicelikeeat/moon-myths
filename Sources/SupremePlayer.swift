@@ -107,6 +107,7 @@ struct PlayerPage: View {
     @State private var zh = Translator(target: "zh")
     @AppStorage("playerShowZh") private var showZh = true
     @State private var glossOn = false
+    @State private var plainItem: PlainItem?
     /// 纯文字版：不放动画，把讲解、原文与译文、公式、分析、符号、评注排成一页文字
     @AppStorage("playerTextOnly") private var textOnly = false
     @State private var discussing: DiscussionTarget?
@@ -167,6 +168,9 @@ struct PlayerPage: View {
         }
         // 换了语言（同一段）时，舞台按新文字重建
         .onChange(of: sceneKey) { _, _ in runtime = SceneRuntime(scene) }
+        .task {
+            if let tid = supremeBooks[book.id] { plainItem = await PlainStore.shared.item(tid, text: text) }
+        }
         .task {
             if docLang != "zh", let tid = supremeBooks[book.id] {
                 zh.setup(textId: tid, sourceLang: docLang)
@@ -453,6 +457,8 @@ struct PlayerPage: View {
                                    onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: docLang, context: sel.count < 30 ? text : nil) },
                                    onEudic: { DictPiP.shared.show($0) })
                 }
+                // 白话版：给普通读者的现代汉语译文与一句话要点
+                if let pl = plainItem { PlainBlock(item: pl, fontSize: 16) }
                 // 中文对照：和阅读器一样直接排在原文下面
                 if docLang != "zh" && showZh {
                     Group {
