@@ -10,6 +10,7 @@ on:
       - "texts/**"
       - "anims/**"
       - "comments/**"
+      - "plain/**"
       - "tools/web/**"
       - "Sources/Timeline.swift"
       - "Sources/Library.swift"
@@ -41,7 +42,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp -R web/. _site/
-          cp -R texts anims comments _site/data/
+          cp -R texts anims comments plain _site/data/
           cp Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png _site/icon.png
           python3 tools/web/catalog.py _site/data
           python3 tools/web/altstore.py _site

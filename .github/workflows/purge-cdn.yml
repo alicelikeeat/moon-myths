@@ -3,7 +3,7 @@ name: Purge jsDelivr cache
 on:
   push:
     branches: [main]
-    paths: ["anims/**", "texts/**", "comments/**", "dictionaries/**", "VERSION"]
+    paths: ["anims/**", "texts/**", "comments/**", "plain/**", "dictionaries/**", "VERSION"]
 permissions: { contents: read }
 jobs:
   purge:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
       - run: |
-          git diff --name-only HEAD~1 HEAD -- anims texts comments dictionaries VERSION | while read f; do
+          git diff --name-only HEAD~1 HEAD -- anims texts comments plain dictionaries VERSION | while read f; do
             for host in purge.jsdelivr.net; do
               curl -s -o /dev/null -w "%{http_code} $f\n" "https://$host/gh/${{ github.repository }}@main/$f" || true
             done

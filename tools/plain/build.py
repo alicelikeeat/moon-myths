@@ -1,0 +1,30 @@
+"""把各书的白话稿合成 plain/<文本id>.json，按段落指纹索引（与讨论用的指纹同一算法，重新分章也不会错位）。
+
+    python3 tools/plain/build.py
+"""
+import glob, hashlib, importlib.util, json, os, unicodedata
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BOOKS = {  # 白话稿文件前缀 → (文本 id, 说明)
+    "lunyu": ("lunyu-zh", "Pure 白话版：逐章译成现代汉语，并附一句话要点。"),
+}
+
+def fingerprint(t):
+    t = "".join(c for c in t if not (c in "\t\n\x0b\x0c\r\x85  " or unicodedata.category(c) == "Zs"))
+    return hashlib.sha256(t.encode()).hexdigest()[:16]
+
+os.makedirs(os.path.join(ROOT, "plain"), exist_ok=True)
+for prefix, (tid, note) in BOOKS.items():
+    paras = [p for s in json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))["sections"] for p in s["paragraphs"]]
+    items = {}
+    for f in sorted(glob.glob(os.path.join(ROOT, "tools", "plain", f"{prefix}_*.py"))):
+        spec = importlib.util.spec_from_file_location(os.path.basename(f)[:-3], f)
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        for i, t, s in m.B:
+            assert 0 <= i < len(paras), (f, i)
+            fp = fingerprint(paras[i])
+            assert fp not in items or items[fp]["i"] == i, (f, i, "重复段落")
+            items[fp] = {"i": i, "t": t, "s": s}
+    out = {"textId": tid, "title": "白话", "note": note, "count": len(items), "total": len(paras), "items": items}
+    json.dump(out, open(os.path.join(ROOT, "plain", f"{tid}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{tid}: {len(items)} / {len(paras)}")

@@ -191,7 +191,7 @@ async function library(main) {
 // —— 阅读 ——
 async function read(main, textId, jump) {
   main.append(h(`<div class="empty"><span class="spin"></span> 正在载入全文…</div>`))
-  const [doc, anims, notes, cat] = await Promise.all([getJSON(`data/texts/${textId}.json`), getJSON(`data/anims/${textId}.json`), getJSON(`data/comments/${textId}.json`), catalog()])
+  const [doc, anims, notes, cat, plain] = await Promise.all([getJSON(`data/texts/${textId}.json`), getJSON(`data/anims/${textId}.json`), getJSON(`data/comments/${textId}.json`), catalog(), getJSON(`data/plain/${textId}.json`)])
   main.innerHTML = ''
   if (!doc) { main.append(h(`<div class="empty">找不到这部书</div>`)); return }
   const work = cat?.thinkers.flatMap(t => t.works.map(w => ({ ...w, who: t.name }))).find(w => w.texts.some(x => x.id === textId))
@@ -217,6 +217,17 @@ async function read(main, textId, jump) {
     head.append(tabs)
   }
   main.append(head)
+  // 白话版：原文 / 对照 / 白话 三种读法（只在已有白话稿的书上出现）
+  const plainFp = new Map()
+  if (plain) {
+    const modes = h(`<div class="seg modes" role="tablist" aria-label="读法"><button data-m="orig">${doc.lang === 'zh' ? '古文' : '原文'}</button><button data-m="both">对照</button><button data-m="plain">白话</button></div>`)
+    const setMode = m => { localStorage.setItem('pure.mode', m); main.dataset.mode = m; modes.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)) }
+    modes.querySelectorAll('button').forEach(b => b.onclick = () => setMode(b.dataset.m))
+    setMode(localStorage.getItem('pure.mode') || 'both')
+    head.after(modes)
+    if (plain.count < plain.total) modes.append(h(`<span class="hint">白话 ${plain.count} / ${plain.total} 段，陆续更新中</span>`))
+  }
+  const plainOf = async i => { if (!plain) return null; if (!plainFp.has(i)) plainFp.set(i, await fingerprint(paras[i].text)); return plain.items[plainFp.get(i)] || null }
   // 书内搜索：回车跳到下一处
   const finder = h(`<div class="finder glass" hidden><input placeholder="在本书中搜索，回车跳到下一处" aria-label="书内搜索"><span class="hint" data-n></span><button class="btn small icon" data-x aria-label="关闭搜索">${icon('x', 14)}</button></div>`)
   main.append(finder)
@@ -228,7 +239,11 @@ async function read(main, textId, jump) {
     if (e.key === 'Escape') { finder.querySelector('[data-x]').click(); return }
     if (e.key !== 'Enter') return
     const q = fin.value.trim(); if (!q) return
-    if (q !== query) { query = q; hits = paras.map((p, i) => p.text.includes(q) ? i : -1).filter(i => i >= 0); hitAt = -1 }
+    if (q !== query) {
+      query = q
+      const inPlain = new Set(plain ? Object.values(plain.items).filter(x => x.t.includes(q) || x.s.includes(q)).map(x => x.i) : [])
+      hits = paras.map((p, i) => p.text.includes(q) || inPlain.has(i) ? i : -1).filter(i => i >= 0); hitAt = -1
+    }
     if (!hits.length) { finder.querySelector('[data-n]').textContent = '没有找到'; return }
     hitAt = (hitAt + (e.shiftKey ? -1 : 1) + hits.length) % hits.length
     finder.querySelector('[data-n]').textContent = `${hitAt + 1} / ${hits.length}`
@@ -293,6 +308,13 @@ async function read(main, textId, jump) {
       if (query && paras[i].text.includes(query)) pt.innerHTML = esc(paras[i].text).split(esc(query)).join(`<mark>${esc(query)}</mark>`)
       else pt.textContent = paras[i].text
       const acts = el.querySelector('.pactions')
+      plainOf(i).then(pl => {
+        if (!pl) { el.classList.add('no-plain'); return }
+        const box = h(`<div class="plain"><p class="pt"></p><p class="ps">${icon('sparkles', 14)}<span></span></p></div>`)
+        box.querySelector('.pt').textContent = pl.t; box.querySelector('.ps span').textContent = pl.s
+        if (query && pl.t.includes(query)) box.querySelector('.pt').innerHTML = esc(pl.t).split(esc(query)).join(`<mark>${esc(query)}</mark>`)
+        pt.after(box)
+      })
       if (s && ['core', 'supreme', 'plus'].includes(s.tier || (s.formula ? 'core' : ''))) {
         const b = h(`<button class="btn small ${s.tier === 'supreme' ? 'gold' : ''} main-act">${icon(s.tier === 'supreme' ? 'crown' : 'sparkles', 14)} ${esc(s.title)}</button>`)
         b.onclick = () => playAt(i); acts.append(b)
@@ -333,11 +355,11 @@ async function read(main, textId, jump) {
   const animated = [...sceneOf.keys()].sort((a, b) => a - b)
   function playAt(i) {
     const k = animated.indexOf(i)
-    openPlayer(sceneOf.get(i), paras[i].text, target(i), {
+    plainOf(i).then(pl => openPlayer(sceneOf.get(i), paras[i].text, target(i), {
       pos: `${k + 1} / ${animated.length}`,
       prev: k > 0 ? () => { const j = animated[k - 1]; if (paras[j].sec !== cur) show(paras[j].sec, j); playAt(j) } : null,
       next: k < animated.length - 1 ? () => { const j = animated[k + 1]; if (paras[j].sec !== cur) show(paras[j].sec, j); playAt(j) } : null,
-    })
+    }, pl))
   }
   let j = jump != null ? +jump : null
   if (j == null) { const r = recent().find(x => x.textId === textId); if (r && paras[r.p]) { j = r.p; setTimeout(() => toast(`${icon('book', 16)} 已回到上次读到的地方`), 300) } }
@@ -346,7 +368,7 @@ async function read(main, textId, jump) {
 
 // —— 动画播放 ——
 let player
-function openPlayer(scene, text, tgt, nav = {}) {
+function openPlayer(scene, text, tgt, nav = {}, plain = null) {
   const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)}</span> ` : ''}${esc(scene.title)}</h2>
       ${nav.pos ? `<span class="hint">${nav.pos}</span>` : ''}
       <button class="btn small icon" data-full aria-label="全屏" title="全屏（F）">${icon('expand', 15)}</button>
@@ -355,6 +377,7 @@ function openPlayer(scene, text, tgt, nav = {}) {
       ${nav.prev ? `<button class="navbtn l" data-prev aria-label="上一段动画" title="上一段（↑）">${icon('left', 20)}</button>` : ''}
       ${nav.next ? `<button class="navbtn r" data-next aria-label="下一段动画" title="下一段（↓）">${icon('right', 20)}</button>` : ''}</div>
     <div class="beatbar"><i></i></div>
+    ${plain ? `<div class="plain inplayer"><p class="pt">${esc(plain.t)}</p><p class="ps">${icon('sparkles', 14)}<span>${esc(plain.s)}</span></p></div>` : ''}
     <div class="headline sr-only" aria-live="polite"></div>
     <div class="controls"><button class="btn small icon" data-play aria-label="暂停" title="播放 / 暂停（空格）">${icon('pause', 15)}</button><div class="dots"></div><button class="btn small" data-discuss>${icon('message', 15)} 讨论</button></div>
     ${scene.formula ? `<div class="formula">${esc(scene.formula)}</div>` : ''}

@@ -308,3 +308,16 @@ mark { background: color-mix(in srgb, var(--gold) 30%, transparent); color: inhe
 .sheet .bar .hint { margin-left: auto; font-variant-numeric: tabular-nums }
 .sheet .bar h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 @media (prefers-reduced-motion: reduce) { .device:hover, .cover:hover, .resume:hover { transform: none } }
+
+/* ===== 白话版 ===== */
+.modes { margin: 4px 0 6px; flex-wrap: wrap; align-items: center; gap: 2px }
+.modes .hint { padding: 0 10px; font-size: .78rem }
+.plain { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--glass-strong) 70%, transparent); border: 1px solid var(--line) }
+.plain .pt { margin: 0; font-size: calc(var(--fs, 19px) * .9); line-height: 1.85; color: var(--ink) }
+.plain .ps { margin: 8px 0 0; display: flex; gap: 6px; align-items: flex-start; color: var(--gold); font-size: .9rem; line-height: 1.6; font-weight: 550 }
+.plain .ps .ic { margin-top: 3px }
+main[data-mode="orig"] .plain:not(.inplayer) { display: none }
+main[data-mode="plain"] .para:not(.no-plain) > .ptext { display: none }
+main[data-mode="plain"] .plain { margin-top: 0; padding: 0; background: none; border: 0 }
+main[data-mode="plain"] .plain .pt { font-size: var(--fs, 19px); line-height: 1.9 }
+.plain.inplayer { margin: 12px 0 4px }
