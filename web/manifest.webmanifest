@@ -1,0 +1,12 @@
+{
+  "name": "Pure · 逐段读懂哲学经典",
+  "short_name": "Pure",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f9",
+  "theme_color": "#f6f5f9",
+  "lang": "zh-CN",
+  "description": "逐段动画、形式化公式、历代注疏，以及和全世界读者一起讨论每一段。",
+  "icons": [{ "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}

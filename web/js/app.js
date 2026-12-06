@@ -9,6 +9,19 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const REPO = 'https://github.com/alicelikeeat/moon-myths'
 const SOURCE = 'https://alicelikeeat.github.io/moon-myths/altstore.json'
 const cache = new Map()
+// 轻提示
+export function toast(msg) {
+  let t = document.querySelector('.toast')
+  if (!t) { t = h(`<div class="toast glass" role="status"></div>`); document.body.append(t) }
+  t.innerHTML = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200)
+}
+const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable
+const recent = () => JSON.parse(localStorage.getItem('pure.recent') || '[]')
+function remember(item) {   // {textId, p, title, sec}
+  const r = recent().filter(x => x.textId !== item.textId)
+  r.unshift({ ...item, ts: Date.now() }); localStorage.setItem('pure.recent', JSON.stringify(r.slice(0, 8)))
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {})
 const getJSON = (p) => { if (!cache.has(p)) cache.set(p, fetch(p).then(r => r.ok ? r.json() : null).catch(() => null)); return cache.get(p) }
 const catalog = () => getJSON('data/catalog.json')
 
@@ -27,6 +40,12 @@ async function route() {
   await (routes[name] || landing)(main, ...args)
 }
 addEventListener('hashchange', route)
+addEventListener('keydown', e => {
+  const sh = document.querySelector('.sheet')
+  if (!sh) return
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { closeSheet(); return }
+  sh._onKey?.(e)
+})
 addEventListener('DOMContentLoaded', route)
 
 // —— 首页 ——
@@ -46,22 +65,47 @@ async function landing(main) {
       <div class="stats"><div><b>${works}</b><span>部原典</span></div><div><b>1,727</b><span>段手写动画</span></div><div><b>0</b><span>账号与服务器</span></div></div>
     </div>
     <div class="device glass">
-      <div class="dev-top"><span class="badge">${icon('crown', 12)}</span><span class="dev-title">学而时习之</span></div>
-      <canvas class="dev-stage"></canvas>
-      <div class="dev-text">子曰：「學而時習之，不亦說乎？有朋自遠方來，不亦樂乎？人不知而不慍，不亦君子乎？」</div>
+      <div class="dev-top"><span class="badge">${icon('crown', 12)}</span><span class="dev-title"></span><span class="dev-book"></span></div>
+      <canvas class="dev-stage" aria-label="动画演示"></canvas>
+      <div class="dev-text"></div>
       <div class="dev-formula"></div>
+      <div class="dev-dots" role="tablist"></div>
     </div>
   </section>`)
   main.append(hero)
-  // 首屏实时播放《论语》首章的至高动画
-  getJSON('data/anims/lunyu-zh.json').then(a => {
-    const sc = a?.scenes?.find(x => x.anchor.startsWith('子曰：「學而時習之')) || a?.scenes?.[0]
-    if (!sc || !document.body.contains(hero)) return
-    hero.querySelector('.dev-formula').textContent = sc.formula || ''
-    const p = new AnimPlayer(hero.querySelector('.dev-stage'), sc)
-    const stop = () => { if (!document.body.contains(hero)) { p.stop(); removeEventListener('hashchange', stop) } }
-    addEventListener('hashchange', stop)
-  })
+  // 首屏：在三部精读书的开篇之间轮换播放，点下方圆点可切换，点画面进入那一段
+  const demos = [
+    { text: 'lunyu-zh', book: '论语', start: '子曰：「學而時習之' },
+    { text: 'daodejing-zh', book: '道德经', start: '' , index: 1 },
+    { text: 'kant-cpr-en', book: '纯粹理性批判', start: 'Human reason, in one sphere' },
+  ]
+  const dev = hero.querySelector('.device'), devDots = dev.querySelector('.dev-dots')
+  let demoPlayer, demoIdx = 0, demoTimer
+  const playDemo = async (k) => {
+    demoIdx = k
+    devDots.querySelectorAll('button').forEach((d, i) => d.classList.toggle('on', i === k))
+    const d = demos[k], [a, t] = await Promise.all([getJSON(`data/anims/${d.text}.json`), getJSON(`data/texts/${d.text}.json`)])
+    if (!a || !document.body.contains(hero) || demoIdx !== k) return
+    const paras = t?.sections.flatMap(x => x.paragraphs) || []
+    const sc = (d.start ? a.scenes.find(x => x.anchor.startsWith(d.start)) : a.scenes.find(x => x.tier === 'supreme')) || a.scenes[0]
+    const pi = paras.findIndex(p => p.startsWith(sc.anchor))
+    dev.querySelector('.dev-title').textContent = sc.title
+    dev.querySelector('.dev-book').textContent = d.book
+    dev.querySelector('.dev-text').textContent = pi >= 0 ? paras[pi] : ''
+    dev.querySelector('.dev-formula').textContent = sc.formula || ''
+    dev.onclick = (e) => { if (!e.target.closest('.dev-dots')) location.hash = `#/read/${d.text}/${Math.max(0, pi)}` }
+    demoPlayer?.stop(); demoPlayer = new AnimPlayer(dev.querySelector('.dev-stage'), sc)
+    clearTimeout(demoTimer); demoTimer = setTimeout(() => playDemo((k + 1) % demos.length), Math.min(24, sc.beats.reduce((x, b) => x + (b.dur || 6.5), 0)) * 1000)
+  }
+  demos.forEach((d, i) => { const b = h(`<button aria-label="${d.book}"></button>`); b.onclick = () => playDemo(i); devDots.append(b) })
+  playDemo(0)
+  const stopDemo = () => { if (!document.body.contains(hero)) { demoPlayer?.stop(); clearTimeout(demoTimer); removeEventListener('hashchange', stopDemo) } }
+  addEventListener('hashchange', stopDemo)
+  // 继续阅读
+  const last = recent()[0]
+  if (last) {
+    main.append(h(`<a class="glass resume" href="#/read/${last.textId}/${last.p}">${icon('book', 18)}<span><b>继续阅读</b><span class="hint">${esc(last.title)} · ${esc(last.sec || '')}</span></span>${icon('right', 18)}</a>`))
+  }
   main.append(h(`<div class="features">
     <div class="feature"><div class="fi">${icon('crown', 22)}</div><h3>逐段动画</h3><p>康德、《论语》、《道德经》逐段配有动画、形式化公式、数学分析与符号读法。</p></div>
     <div class="feature"><div class="fi">${icon('globe', 22)}</div><h3>全球讨论</h3><p>针对每一段发表想法、回复、点赞。基于开放的 Nostr 网络，App 与网页互通。</p></div>
@@ -108,18 +152,30 @@ async function library(main) {
   main.append(h(`<h2 class="sec" style="margin-top:4px">书库</h2>`))
   const input = h(`<input class="search" placeholder="搜索作者或书名…" aria-label="搜索">`)
   main.append(input)
+  const rc = recent()
+  if (rc.length) {
+    const row = h(`<div class="recent"><h3 class="hint">${icon('book', 14)} 最近在读</h3><div class="hscroll"></div></div>`)
+    for (const r of rc) row.querySelector('.hscroll').append(h(`<a class="chip glass" href="#/read/${r.textId}/${r.p}"><b>${esc(r.title)}</b><span>${esc(r.sec || '')}</span></a>`))
+    main.append(row)
+  }
+  let filter = 'all'
+  const chips = h(`<div class="seg filters"><button data-f="all" class="on">全部</button><button data-f="china">中国</button><button data-f="west">西方</button><button data-f="math">数学</button><button data-f="sup">${icon('crown', 13)} 精读</button></div>`)
+  chips.querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; chips.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render() })
+  main.append(chips)
   const list = h(`<div></div>`); main.append(list)
   const names = { china: '中国', west: '西方', math: '数学' }
   const render = () => {
     const q = input.value.trim().toLowerCase()
     list.innerHTML = ''
     for (const reg of ['china', 'west', 'math']) {
-      const ts = cat.thinkers.filter(t => t.region === reg && (!q || (t.name + t.works.map(w => w.title + w.original).join()).toLowerCase().includes(q)))
+      if (filter !== 'all' && filter !== 'sup' && filter !== reg) continue
+      const ts = cat.thinkers.filter(t => filter !== 'sup' || t.works.some(w => cat.supreme.some(s => s.book === w.id))).filter(t => t.region === reg && (!q || (t.name + t.works.map(w => w.title + w.original).join()).toLowerCase().includes(q)))
       if (!ts.length) continue
       const sec = h(`<div class="region"><h3>${names[reg]}</h3><div class="shelf small"></div></div>`)
       for (const t of ts) {
         for (const w of t.works) {
           const sup = cat.supreme.some(s => s.book === w.id)
+          if (filter === 'sup' && !sup) continue
           sec.querySelector('.shelf').append(h(`<a class="cover ${sup ? 'supreme' : ''}" href="#/read/${w.texts[0].id}">
             ${sup ? `<span class="badge">${icon('crown', 12)}</span>` : ''}
             <div class="ct">${esc(w.title)}</div><div class="co">${esc(w.original)}</div>
@@ -150,6 +206,7 @@ async function read(main, textId, jump) {
   const target = (i) => ({ textId, text: paras[i].text, title: `${work?.title || doc.title} · ${doc.sections[paras[i].sec].title}` })
   main.classList.add('reader')
   const head = h(`<div class="rhead"><h1>${esc(work?.title || doc.title)}</h1>
+    <button class="btn small icon" data-search aria-label="书内搜索" title="书内搜索（/）">${icon('search', 15)}</button>
     <div class="fsz"><button class="btn small icon" data-f="-1" aria-label="缩小字号">${icon('minus', 14)}</button>${icon('type', 15)}<button class="btn small icon" data-f="1" aria-label="放大字号">${icon('plus', 14)}</button></div></div>`)
   const setFs = v => { v = Math.max(15, Math.min(26, v)); localStorage.setItem('pure.fs', v); document.documentElement.style.setProperty('--fs', v + 'px') }
   setFs(+(localStorage.getItem('pure.fs') || 19))
@@ -160,6 +217,44 @@ async function read(main, textId, jump) {
     head.append(tabs)
   }
   main.append(head)
+  // 书内搜索：回车跳到下一处
+  const finder = h(`<div class="finder glass" hidden><input placeholder="在本书中搜索，回车跳到下一处" aria-label="书内搜索"><span class="hint" data-n></span><button class="btn small icon" data-x aria-label="关闭搜索">${icon('x', 14)}</button></div>`)
+  main.append(finder)
+  const fin = finder.querySelector('input'); let hits = [], hitAt = -1, query = ''
+  const openFinder = () => { finder.hidden = false; fin.focus(); fin.select() }
+  head.querySelector('[data-search]').onclick = openFinder
+  finder.querySelector('[data-x]').onclick = () => { finder.hidden = true; query = ''; show(cur) }
+  fin.onkeydown = (e) => {
+    if (e.key === 'Escape') { finder.querySelector('[data-x]').click(); return }
+    if (e.key !== 'Enter') return
+    const q = fin.value.trim(); if (!q) return
+    if (q !== query) { query = q; hits = paras.map((p, i) => p.text.includes(q) ? i : -1).filter(i => i >= 0); hitAt = -1 }
+    if (!hits.length) { finder.querySelector('[data-n]').textContent = '没有找到'; return }
+    hitAt = (hitAt + (e.shiftKey ? -1 : 1) + hits.length) % hits.length
+    finder.querySelector('[data-n]').textContent = `${hitAt + 1} / ${hits.length}`
+    show(paras[hits[hitAt]].sec, hits[hitAt])
+  }
+  const bar = h(`<div class="readbar" aria-hidden="true"><i></i></div>`); document.body.append(bar)
+  const onScroll = () => {
+    const r = body.getBoundingClientRect(), total = Math.max(1, r.height - innerHeight * .6)
+    bar.firstChild.style.width = Math.max(0, Math.min(100, -r.top / total * 100)) + '%'
+    clearTimeout(onScroll._t); onScroll._t = setTimeout(() => {
+      const top = [...body.querySelectorAll('.para')].find(el => el.getBoundingClientRect().bottom > 90)
+      if (!top) return
+      const p = +top.id.slice(1)
+      history.replaceState(null, '', `#/read/${textId}/${p}`)
+      remember({ textId, p, title: work?.title || doc.title, sec: doc.sections[cur].title })
+    }, 400)
+  }
+  addEventListener('scroll', onScroll, { passive: true })
+  const onKey = (e) => {
+    if (typing(e) || document.querySelector('.sheet-bg') || e.metaKey || e.ctrlKey) return
+    if (e.key === 'ArrowRight') show(cur + 1); else if (e.key === 'ArrowLeft') show(cur - 1)
+    else if (e.key === '/') { e.preventDefault(); openFinder() }
+  }
+  addEventListener('keydown', onKey)
+  const cleanup = () => { if (location.hash.indexOf(`#/read/${textId}`) !== 0) { bar.remove(); removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey); removeEventListener('hashchange', cleanup) } }
+  addEventListener('hashchange', cleanup)
   main.append(h(`<div class="hint">${esc(work ? work.who + ' · ' + work.original : '')}${sceneOf.size ? ` · 动画 ${sceneOf.size} 段` : ''} · ${esc(doc.source || '')}</div>`))
   const nav = h(`<div class="secnav"><button class="btn small icon" data-d="-1" aria-label="上一篇">${icon('left', 16)}</button><select></select><button class="btn small icon" data-d="1" aria-label="下一篇">${icon('right', 16)}</button></div>`)
   const sel = nav.querySelector('select')
@@ -194,13 +289,15 @@ async function read(main, textId, jump) {
         <div class="ptext ${lang === 'zh' ? '' : 'en'}" lang="${lang}"></div><div class="pactions"></div></div>`)
       // 手机上点一下段落才展开操作条；电脑上悬停即可
       el.querySelector('.ptext').onclick = () => { if (!getSelection()?.toString()) { body.querySelectorAll('.para.open').forEach(x => x !== el && x.classList.remove('open')); el.classList.toggle('open') } }
-      el.querySelector('.ptext').textContent = paras[i].text
+      const pt = el.querySelector('.ptext')
+      if (query && paras[i].text.includes(query)) pt.innerHTML = esc(paras[i].text).split(esc(query)).join(`<mark>${esc(query)}</mark>`)
+      else pt.textContent = paras[i].text
       const acts = el.querySelector('.pactions')
       if (s && ['core', 'supreme', 'plus'].includes(s.tier || (s.formula ? 'core' : ''))) {
         const b = h(`<button class="btn small ${s.tier === 'supreme' ? 'gold' : ''} main-act">${icon(s.tier === 'supreme' ? 'crown' : 'sparkles', 14)} ${esc(s.title)}</button>`)
-        b.onclick = () => openPlayer(s, paras[i].text, target(i)); acts.append(b)
+        b.onclick = () => playAt(i); acts.append(b)
       } else if (s) {
-        const b = h(`<button class="btn small main-act">${icon('play', 13)} 动画</button>`); b.onclick = () => openPlayer(s, paras[i].text, target(i)); acts.append(b)
+        const b = h(`<button class="btn small main-act">${icon('play', 13)} 动画</button>`); b.onclick = () => playAt(i); acts.append(b)
       }
       const zhNotes = (notes?.sources || []).map(src => [src.name, src.items?.[String(i)]]).filter(x => x[1])
       if (zhNotes.length) {
@@ -219,7 +316,11 @@ async function read(main, textId, jump) {
       d.onclick = () => openDiscussion(target(i))
       acts.append(d)
       const link = h(`<button class="btn small ghost more-act" title="复制本段链接">${icon('link', 14)}</button>`)
-      link.onclick = async () => { const fp = await fingerprint(paras[i].text); navigator.clipboard?.writeText(`https://alicelikeeat.github.io/moon-myths/r/${textId}/${fp}`); link.innerHTML = icon('check', 14) }
+      link.onclick = async () => {
+        const fp = await fingerprint(paras[i].text), url = `https://alicelikeeat.github.io/moon-myths/r/${textId}/${fp}`
+        if (navigator.share && matchMedia('(hover: none)').matches) navigator.share({ title: target(i).title, text: paras[i].text.slice(0, 80), url }).catch(() => {})
+        else { await navigator.clipboard?.writeText(url); toast(`${icon('check', 16)} 已复制本段链接`) }
+      }
       acts.append(link)
       body.append(el)
     }
@@ -228,33 +329,81 @@ async function read(main, textId, jump) {
   }
   sel.onchange = () => show(+sel.value)
   for (const b of [...nav.querySelectorAll('[data-d]'), ...nav2.querySelectorAll('[data-d]')]) b.onclick = () => show(cur + +b.dataset.d)
-  const j = jump != null ? +jump : null
+  // 动画连播：在本书所有带动画的段落之间前后切换
+  const animated = [...sceneOf.keys()].sort((a, b) => a - b)
+  function playAt(i) {
+    const k = animated.indexOf(i)
+    openPlayer(sceneOf.get(i), paras[i].text, target(i), {
+      pos: `${k + 1} / ${animated.length}`,
+      prev: k > 0 ? () => { const j = animated[k - 1]; if (paras[j].sec !== cur) show(paras[j].sec, j); playAt(j) } : null,
+      next: k < animated.length - 1 ? () => { const j = animated[k + 1]; if (paras[j].sec !== cur) show(paras[j].sec, j); playAt(j) } : null,
+    })
+  }
+  let j = jump != null ? +jump : null
+  if (j == null) { const r = recent().find(x => x.textId === textId); if (r && paras[r.p]) { j = r.p; setTimeout(() => toast(`${icon('book', 16)} 已回到上次读到的地方`), 300) } }
   if (j != null && paras[j]) show(paras[j].sec, j); else show(0)
 }
 
 // —— 动画播放 ——
 let player
-function openPlayer(scene, text, tgt) {
-  const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)}</span> ` : ''}${esc(scene.title)}</h2><button class="btn small icon" data-close aria-label="关闭">${icon('x', 16)}</button></div>
-    <canvas class="stage"></canvas>
-    <div class="controls"><button class="btn small icon" data-play aria-label="暂停">${icon('pause', 15)}</button><div class="dots"></div><button class="btn small" data-discuss>${icon('message', 15)} 讨论</button></div>
+function openPlayer(scene, text, tgt, nav = {}) {
+  const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)}</span> ` : ''}${esc(scene.title)}</h2>
+      ${nav.pos ? `<span class="hint">${nav.pos}</span>` : ''}
+      <button class="btn small icon" data-full aria-label="全屏" title="全屏（F）">${icon('expand', 15)}</button>
+      <button class="btn small icon" data-close aria-label="关闭" title="关闭（Esc）">${icon('x', 16)}</button></div>
+    <div class="stagewrap"><canvas class="stage"></canvas>
+      ${nav.prev ? `<button class="navbtn l" data-prev aria-label="上一段动画" title="上一段（↑）">${icon('left', 20)}</button>` : ''}
+      ${nav.next ? `<button class="navbtn r" data-next aria-label="下一段动画" title="下一段（↓）">${icon('right', 20)}</button>` : ''}</div>
+    <div class="beatbar"><i></i></div>
+    <div class="headline sr-only" aria-live="polite"></div>
+    <div class="controls"><button class="btn small icon" data-play aria-label="暂停" title="播放 / 暂停（空格）">${icon('pause', 15)}</button><div class="dots"></div><button class="btn small" data-discuss>${icon('message', 15)} 讨论</button></div>
     ${scene.formula ? `<div class="formula">${esc(scene.formula)}</div>` : ''}
     ${scene.steps ? `<div class="steps">${scene.steps.map((s, i) => `<div data-step="${i}"><span class="k">${i + 1}</span><span><b>${esc(s.part)}</b> — ${esc(s.note)}</span></div>`).join('')}</div>` : ''}
     ${scene.analysis ? `<p class="analysis">${esc(scene.analysis)}</p>` : ''}
     ${scene.symbols ? `<div class="steps">${Object.entries(scene.symbols).map(([k, v]) => `<div><span class="k">${esc(k)}</span><span>${esc(v.split('｜').join(' · '))}</span></div>`).join('')}</div>` : ''}
-    <details style="margin-top:10px"><summary class="hint">原文</summary><p class="ptext">${esc(text)}</p></details>`)
-  const dots = sh.querySelector('.dots')
-  scene.beats.forEach((b, i) => { const d = document.createElement('i'); d.title = b.headline; d.onclick = () => player.seek(i); dots.append(d) })
+    <details style="margin-top:10px"><summary class="hint">原文</summary><p class="ptext">${esc(text)}</p></details>
+    <p class="hint keys">空格 播放/暂停 · ← → 切换节拍 · ↑ ↓ 上一段/下一段 · F 全屏 · Esc 关闭</p>`)
+  const dots = sh.querySelector('.dots'), hl = sh.querySelector('.headline'), fill = sh.querySelector('.beatbar i')
+  scene.beats.forEach((b, i) => { const d = document.createElement('button'); d.className = 'dot'; d.title = b.headline; d.setAttribute('aria-label', `第 ${i + 1} 拍：${b.headline}`); d.onclick = () => player.seek(i); dots.append(d) })
+  let beat = 0
   player = new AnimPlayer(sh.querySelector('canvas'), scene, {
     onBeat: (b) => {
-      dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === b))
+      beat = b
+      dots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === b))
+      hl.textContent = scene.beats[b].headline
       const f = scene.beats[b].f
-      sh.querySelectorAll('[data-step]').forEach(d => d.style.opacity = f == null || +d.dataset.step === f ? 1 : .45)
+      sh.querySelectorAll('[data-step]').forEach(d => d.classList.toggle('dim', !(f == null || +d.dataset.step === f)))
     },
   })
+  const tick = () => {
+    if (!player || !document.body.contains(sh)) return
+    const [b, p] = player.beatAt(player.time)
+    fill.style.width = (p / player.durs[b] * 100) + '%'
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
   const pb = sh.querySelector('[data-play]')
-  pb.onclick = () => { player.toggle(); pb.innerHTML = icon(player.paused ? 'play' : 'pause', 15) }
+  const toggle = () => { player.toggle(); pb.innerHTML = icon(player.paused ? 'play' : 'pause', 15) }
+  pb.onclick = toggle
   sh.querySelector('[data-discuss]').onclick = () => openDiscussion(tgt)
+  sh.querySelector('[data-prev]')?.addEventListener('click', nav.prev)
+  sh.querySelector('[data-next]')?.addEventListener('click', nav.next)
+  const full = () => { const el = sh.querySelector('.stagewrap'); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.() }
+  sh.querySelector('[data-full]').onclick = full
+  // 在舞台上左右滑动切换段落
+  const st = sh.querySelector('.stagewrap'); let x0 = null
+  st.addEventListener('touchstart', e => { x0 = e.touches[0].clientX }, { passive: true })
+  st.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) (dx < 0 ? nav.next : nav.prev)?.() })
+  sh._onKey = (e) => {
+    if (typing(e)) return
+    const n = scene.beats.length
+    if (e.key === ' ') { e.preventDefault(); toggle() }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); player.seek((beat + 1) % n) }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); player.seek((beat - 1 + n) % n) }
+    else if (e.key === 'ArrowDown' && nav.next) { e.preventDefault(); nav.next() }
+    else if (e.key === 'ArrowUp' && nav.prev) { e.preventDefault(); nav.prev() }
+    else if (e.key.toLowerCase() === 'f') full()
+  }
 }
 
 // —— 弹层 ——
@@ -264,7 +413,9 @@ function sheet(inner) {
   bg.onclick = e => { if (e.target === bg) closeSheet() }
   bg.querySelector('[data-close]')?.addEventListener('click', closeSheet)
   document.body.append(bg); document.body.style.overflow = 'hidden'
-  return bg.querySelector('.sheet')
+  const sh = bg.querySelector('.sheet'); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.tabIndex = -1
+  setTimeout(() => sh.focus({ preventScroll: true }))
+  return sh
 }
 function closeSheet() {
   player?.stop(); player = null
@@ -335,7 +486,9 @@ async function openDiscussion(t) {
   }
   store.addEventListener('change', render); render()
   store.loadBook(tgt.textId)
-  ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px' }
+  const cnt = sh.querySelector('.composer .hint:last-child')
+  ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; cnt.textContent = `公开发布到 Nostr 网络 · ${ta.value.trim().length} / 500 · ⌘/Ctrl + 回车发送` }
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sh.querySelector('[data-send]').click() } }
   sh.querySelector('[data-send]').onclick = async (ev) => {
     const text = ta.value.trim(); if (!text) return
     // 发布前提示：公开、长期保存、无法保证彻底删除
@@ -343,7 +496,7 @@ async function openDiscussion(t) {
     ev.target.disabled = true; ev.target.innerHTML = '<span class="spin"></span>'
     const ok = await store.post(tgt, text, replyTo)
     ev.target.disabled = false; ev.target.textContent = '发布'
-    if (ok) { ta.value = ''; ta.style.height = ''; setReply(null) } else alert('没有连上任何中继服务器，请检查网络后重试。内容已保留。')
+    if (ok) { ta.value = ''; ta.style.height = ''; setReply(null); toast(`${icon('check', 16)} 已发布到全球网络`) } else toast('没有连上任何中继服务器，请检查网络后重试。内容已保留。')
   }
 }
 
