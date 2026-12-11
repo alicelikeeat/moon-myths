@@ -336,10 +336,17 @@ private struct ReaderContent: View {
     @State private var eudicMissing = false
     @State private var glossOn = ProcessInfo.processInfo.arguments.contains("-gloss")
     @State private var discussing: DiscussionTarget?
+    /// 点开了操作条的段落（动画 · 讨论 · 书签）
+    @State private var active: Int?
+    /// 大致读到的段落，用来显示底栏进度
+    @State private var current = 0
+    /// 往下读时收起底栏
+    @State private var barHidden = false
+    @State private var scrollMark: CGFloat = 0
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading; var id: String { rawValue } }
 
     private var supremeItems: [SupremeItem] {
         anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
@@ -388,11 +395,24 @@ private struct ReaderContent: View {
                         }
                         paragraph(p)
                             .id(p.id)
-                            .onAppear { ReaderPrefs.setLastPosition(doc.id, p.id) }
+                            .onAppear { ReaderPrefs.setLastPosition(doc.id, p.id); current = p.id }
                     }
                 }
                 .padding(.horizontal, 22)
                 .padding(.bottom, 40)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in
+                // 往下读超过一小段就收起底栏，往回滑或回到页首再展开
+                if y < 60 {
+                    if barHidden { withAnimation(.smooth(duration: 0.3)) { barHidden = false } }
+                    scrollMark = y
+                } else if y - scrollMark > 40 {
+                    if !barHidden { withAnimation(.smooth(duration: 0.3)) { barHidden = true } }
+                    scrollMark = y
+                } else if scrollMark - y > 40 {
+                    if barHidden { withAnimation(.smooth(duration: 0.3)) { barHidden = false } }
+                    scrollMark = y
+                }
             }
             .onChange(of: pendingJump) { _, target in
                 guard let target else { return }
@@ -435,33 +455,27 @@ private struct ReaderContent: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("目录", systemImage: "list.bullet") { sheet = .toc }
-                Button("搜索", systemImage: "magnifyingglass") { sheet = .search }
-                Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
-                Button("逐字翻译", systemImage: glossOn ? "character.bubble.fill" : "character.bubble") {
-                    withAnimation(.smooth) { glossOn.toggle(); if !glossOn { gloss.dismiss() } }
-                }
-                .accessibilityIdentifier("reader.gloss")
-                if !supremeItems.isEmpty {
-                    Button("至高目录", systemImage: "crown") { sheet = .supreme }
-                        .accessibilityIdentifier("reader.supreme")
-                }
-                if !plain.isEmpty {
-                    Menu {
-                        Picker("读法", selection: $plainMode) {
-                            Text("原文").tag("orig"); Text("对照（原文 + 白话）").tag("both"); Text("只看白话").tag("plain")
-                        }
-                    } label: { Label("白话", systemImage: plainMode == "orig" ? "text.quote" : "text.bubble.fill") }
-                    .accessibilityIdentifier("reader.plain")
-                }
+                // 底栏只留三样：目录（含搜索、书签、至高目录）、进度、阅读设置
                 Menu {
-                    Button("放大字号", systemImage: "plus") { fontSize = min(28, fontSize + 1) }
-                    Button("缩小字号", systemImage: "minus") { fontSize = max(13, fontSize - 1) }
+                    Button("目录", systemImage: "list.bullet") { sheet = .toc }
+                    Button("书内搜索", systemImage: "magnifyingglass") { sheet = .search }
+                    Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
+                    if !supremeItems.isEmpty {
+                        Button("至高目录", systemImage: "crown") { sheet = .supreme }
+                    }
                 } label: {
-                    Label("字号", systemImage: "textformat.size")
+                    Label("目录", systemImage: "list.bullet")
                 }
+                .accessibilityIdentifier("reader.nav")
+                Spacer()
+                progressLabel
+                Spacer()
+                Button("阅读设置", systemImage: "textformat.size") { sheet = .reading }
+                    .accessibilityIdentifier("reader.aa")
             }
         }
+        .toolbar(barHidden ? .hidden : .visible, for: .bottomBar)
+        .onChange(of: glossOn) { _, on in if !on { gloss.dismiss() } }
         .translationTask(zh.config) { session in await zh.run(session) }
         .translationTask(en.config) { session in await en.run(session) }
         .translationTask(gloss.config) { session in await gloss.run(session) }
@@ -490,6 +504,7 @@ private struct ReaderContent: View {
             case .search: SearchSheet(paras: paras) { jump($0) }
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
+            case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn)
             }
         }
     }
@@ -525,19 +540,115 @@ private struct ReaderContent: View {
         .accessibilityIdentifier("reader.supremeHeader")
     }
 
-    /// 普通动画按钮：点开时才生成
-    private func basicButton(_ p: Para, score: Int?, make: @escaping () -> AnimScene?) -> some View {
-        Button {
-            if let s = make() { playing = AnimPlay(scene: s, text: p.text) }
-        } label: {
-            HStack(spacing: 6) {
-                Label("动画", systemImage: "play.circle")
-                if let sc = score { Text("\(sc)分").monospacedDigit() }
-            }
-            .font(.caption2)
-            .foregroundStyle(Color.primary.opacity(0.6))
+    /// 这一段有没有可以点开的普通 / 进阶动画（至高、精讲另有金色按钮）
+    private func hasSideAnim(_ p: Para) -> Bool {
+        if let s = anims[p.id] { return !s.isCore }
+        return basicAnims
+    }
+
+    /// 点开时才生成普通动画
+    private func sideScene(_ p: Para) -> AnimScene? {
+        if let s = anims[p.id] { return s }
+        guard basicAnims else { return nil }
+        return basicScene(text: p.text, lang: doc.lang, score: animScores.indices.contains(p.id) ? animScores[p.id] : nil)
+    }
+
+    private func sideAnimLabel(_ p: Para) -> String {
+        if let s = anims[p.id], s.isPlus {
+            return "进阶 · \(s.caption ?? "动画")" + (s.score.map { " \($0)分" } ?? "")
         }
-        .buttonStyle(.glass)
+        let score = anims[p.id]?.score ?? (animScores.indices.contains(p.id) ? animScores[p.id] : nil)
+        return "动画" + (score.map { " \($0)分" } ?? "")
+    }
+
+    /// 段尾小标记：◆ 进阶动画、▷ 普通动画、讨论数；点一下展开操作条
+    private func marker(_ p: Para) -> some View {
+        let open = active == p.id
+        let plus = anims[p.id]?.isPlus == true
+        let n = DiscussionStore.shared.count(DiscussionTarget(textId: doc.id, text: p.text, title: doc.title).anchor)
+        return Button {
+            withAnimation(.smooth(duration: 0.25)) { active = open ? nil : p.id }
+        } label: {
+            HStack(spacing: 8) {
+                if plus {
+                    Image(systemName: "diamond.fill").foregroundStyle(Moon.gold)
+                } else if hasSideAnim(p) {
+                    Image(systemName: "play.circle")
+                }
+                if n > 0 {
+                    HStack(spacing: 3) {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                        Text("\(n)")
+                    }
+                    .foregroundStyle(Moon.gold)
+                }
+                Image(systemName: open ? "chevron.up" : "ellipsis")
+            }
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Color.primary.opacity(open ? 0.7 : 0.35))
+            .padding(.vertical, 4)
+            .padding(.leading, 16)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityLabel(open ? "收起这一段的操作" : "这一段的动画、讨论与书签")
+        .accessibilityIdentifier("reader.paraMarker")
+    }
+
+    /// 点开段尾标记后浮出的玻璃操作条
+    private func actionBar(_ p: Para) -> some View {
+        let marked = bookmarks.contains(p.id)
+        let target = DiscussionTarget(textId: doc.id, text: p.text, title: doc.title)
+        let n = DiscussionStore.shared.count(target.anchor)
+        return GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                if hasSideAnim(p) {
+                    Button {
+                        if let s = sideScene(p) { playing = AnimPlay(scene: s, text: p.text) }
+                    } label: {
+                        Label(sideAnimLabel(p), systemImage: anims[p.id]?.isPlus == true ? "diamond.fill" : "play.circle")
+                            .lineLimit(1)
+                    }
+                    .accessibilityIdentifier("reader.paraAnim")
+                }
+                Button { discussing = target } label: {
+                    Label(n > 0 ? "讨论 \(n)" : "讨论", systemImage: "bubble.left.and.bubble.right")
+                        .lineLimit(1)
+                }
+                .accessibilityIdentifier("discuss.open")
+                Button {
+                    if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
+                    ReaderPrefs.setBookmarks(doc.id, bookmarks)
+                } label: {
+                    Label(marked ? "取消书签" : "书签", systemImage: marked ? "bookmark.fill" : "bookmark")
+                        .lineLimit(1)
+                }
+            }
+            .font(.caption.weight(.medium))
+            .buttonStyle(.glass)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    /// 底栏中间：当前小节与阅读进度
+    private var progressLabel: some View {
+        let total = max(1, paras.count)
+        let at = min(max(current, 0), total - 1)
+        let section = paras.indices.contains(at) ? paras[at].section : 0
+        let title = doc.sections.indices.contains(section) ? doc.sections[section].title : doc.title
+        return VStack(spacing: 4) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .frame(maxWidth: 150)
+            ProgressView(value: Double(at + 1), total: Double(total))
+                .tint(Moon.gold)
+                .frame(width: 110)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)，已读 \(Int(Double(at + 1) / Double(total) * 100))%")
     }
 
     private func paragraph(_ p: Para) -> some View {
@@ -583,38 +694,22 @@ private struct ReaderContent: View {
                                       onEudic: { sel in DictPiP.shared.show(sel) })
                     }
                 }
-                if let s = anims[p.id] {
-                    if s.isCore {
-                        Button {
-                            playing = AnimPlay(scene: s, text: p.text)
-                        } label: {
-                            Label("\(s.supreme ? "至高" : "精讲") · \(s.title)", systemImage: s.supreme ? "crown.fill" : "sparkles")
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .tint(Moon.gold.opacity(0.85))
-                    } else if s.isPlus {
-                        Button {
-                            playing = AnimPlay(scene: s, text: p.text)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Label("进阶 · \(s.caption ?? "动画")", systemImage: "diamond.fill")
-                                if let sc = s.score { Text("\(sc)分").monospacedDigit().opacity(0.6) }
-                            }
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(Moon.gold)
-                        }
-                        .buttonStyle(.glass)
-                    } else {
-                        basicButton(p, score: s.score) { s }
+                // 至高与精讲段落保留金色入口；其余段落的动画、讨论、书签收进段尾小标记，点开才出现
+                if let s = anims[p.id], s.isCore {
+                    Button {
+                        playing = AnimPlay(scene: s, text: p.text)
+                    } label: {
+                        Label("\(s.supreme ? "至高" : "精讲") · \(s.title)", systemImage: s.supreme ? "crown.fill" : "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
                     }
-                } else if basicAnims {
-                    basicButton(p, score: animScores.indices.contains(p.id) ? animScores[p.id] : nil) {
-                        basicScene(text: p.text, lang: doc.lang, score: animScores.indices.contains(p.id) ? animScores[p.id] : nil)
-                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(Moon.gold.opacity(0.85))
                 }
-                DiscussButton(target: DiscussionTarget(textId: doc.id, text: p.text, title: doc.title)) { discussing = $0 }
+                marker(p)
+                if active == p.id {
+                    actionBar(p)
+                }
             }
             .onAppear { for lang in targets { translator(lang).request(p.id, p.text) } }
         }
@@ -684,6 +779,61 @@ private struct ReaderContent: View {
             try? await Task.sleep(for: .milliseconds(350))
             pendingJump = target
         }
+    }
+}
+
+// MARK: - 阅读设置（Aa）
+
+/// 字号、读法、逐字翻译、深浅色集中在一处，原来分散在底栏的几个按钮里
+private struct ReadingSettingsSheet: View {
+    @Binding var fontSize: Double
+    @Binding var plainMode: String
+    let hasPlain: Bool
+    @Binding var glossOn: Bool
+    @AppStorage("appearance") private var appearance = "dark"
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("字号") {
+                    HStack(spacing: 12) {
+                        Image(systemName: "textformat.size.smaller")
+                        Slider(value: $fontSize, in: 13...28, step: 1)
+                            .accessibilityLabel("字号")
+                        Image(systemName: "textformat.size.larger")
+                    }
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                }
+                if hasPlain {
+                    Section("读法") {
+                        Picker("读法", selection: $plainMode) {
+                            Text("原文").tag("orig")
+                            Text("对照").tag("both")
+                            Text("白话").tag("plain")
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("reader.plain")
+                    }
+                }
+                Section {
+                    Toggle(isOn: $glossOn) { Label("逐字翻译", systemImage: "character.bubble") }
+                        .accessibilityIdentifier("reader.gloss")
+                } footer: {
+                    Text("打开后点任意一个词就能看到翻译。")
+                }
+                Section("底色") {
+                    Picker("底色", selection: $appearance) {
+                        Text("深色").tag("dark")
+                        Text("白底黑字").tag("light")
+                        Text("跟随系统").tag("system")
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+            .navigationTitle("阅读设置")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
