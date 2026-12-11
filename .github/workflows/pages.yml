@@ -45,6 +45,7 @@ jobs:
           cp -R texts anims comments plain _site/data/
           cp Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png _site/icon.png
           python3 tools/web/catalog.py _site/data
+          python3 tools/web/seo.py _site https://alicelikeeat.github.io/moon-myths/
           python3 tools/web/altstore.py _site
           touch _site/.nojekyll
           du -sh _site
