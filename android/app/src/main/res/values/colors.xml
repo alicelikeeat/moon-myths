@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 和网页版 theme-color 一致 -->
+    <color name="pure_bg">#F6F5F9</color>
+    <color name="icon_bg">#F7F8FA</color>
+</resources>

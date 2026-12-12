@@ -1,4 +1,5 @@
 name: Build Pure unsigned IPA
+# 每次发布：macOS 上编译 IPA 并建 Release，随后 android 任务把安卓 APK 放进同一个 Release。
 
 on:
   push:
@@ -30,11 +31,14 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
 
       - name: Compute version (auto +0.1 per release)
+        id: version
         run: |
           LAST=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##' \
                  | grep -E '^v[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
@@ -49,6 +53,7 @@ jobs:
             if [ "$(printf '%s\n%s\n' "$VER" "$BASE" | sort -V | tail -1)" = "$BASE" ] && [ "$BASE" != "$VER" ]; then VER="$BASE"; fi
           fi
           echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
           # Xcode 工程包只在大版本（x.0）或手动勾选时附带
           if [ "${VER##*.}" = "0" ] || [ "${{ inputs.xcode }}" = "true" ]; then echo "XCODE=1" >> "$GITHUB_ENV"; fi
           echo "LAST=$LAST" >> "$GITHUB_ENV"
@@ -138,3 +143,15 @@ jobs:
           files: |
             Pure-v${{ env.VER }}${{ env.SUFFIX }}-unsigned.ipa
             Pure-v${{ env.VER }}-xcode.zip
+
+  # 安卓 APK：等 IPA 的 Release 建好后，编译并上传到同一个 Release（见 android.yml）
+  android:
+    needs: build
+    uses: ./.github/workflows/android.yml
+    permissions:
+      contents: write
+    with:
+      version: ${{ needs.build.outputs.version }}
+      build: "${{ github.run_number }}"
+      tag: v${{ needs.build.outputs.version }}
+    secrets: inherit
