@@ -1,24 +1,25 @@
 // 段落动画的网页渲染器：读取与 App 相同的剧本（anims/*.json），在 canvas 上逐拍播放。
 // 元素：node / box / bar / ring / text / arrow / particles / seg / circle / poly / ngon
 
-const PALETTE = {
+export const PALETTE = {
   light: { gold: [133, 92, 15], silver: [41, 77, 138], violet: [97, 64, 168], primary: [28, 28, 34], dim: [28, 28, 34, 0.4], red: [204, 51, 51], green: [46, 150, 80], blue: [40, 110, 220] },
   dark: { gold: [255, 245, 224], silver: [209, 230, 255], violet: [224, 217, 255], primary: [240, 240, 245], dim: [240, 240, 245, 0.4], red: [255, 99, 99], green: [110, 220, 140], blue: [120, 170, 255] },
 }
-const dark = () => matchMedia('(prefers-color-scheme: dark)').matches
-const rgba = (name, a = 1) => {
+export const dark = () => matchMedia('(prefers-color-scheme: dark)').matches
+export const rgba = (name, a = 1) => {
   const c = (dark() ? PALETTE.dark : PALETTE.light)[name] || (dark() ? PALETTE.dark : PALETTE.light).silver
   return `rgba(${c[0]},${c[1]},${c[2]},${(c[3] ?? 1) * a})`
 }
-const lerp = (a, b, k) => a + (b - a) * k
-const smooth = x => x * x * (3 - 2 * x)
-const backOut = x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
-const fract = v => v - Math.floor(v)
-const hash01 = s => fract(Math.sin(s * 12.9898) * 43758.5453)
+export const lerp = (a, b, k) => a + (b - a) * k
+export const smooth = x => x * x * (3 - 2 * x)
+export const backOut = x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+export const fract = v => v - Math.floor(v)
+export const hash01 = s => fract(Math.sin(s * 12.9898) * 43758.5453)
 
-export class AnimPlayer {
-  constructor(canvas, scene, { onBeat } = {}) {
-    this.c = canvas; this.ctx = canvas.getContext('2d'); this.scene = scene; this.onBeat = onBeat
+// 节拍时间线：2D 与 3D 播放器共用。负责每一拍结束时各元素的状态、当前时刻落在哪一拍、播放 / 暂停 / 跳拍。
+export class Timeline {
+  constructor(scene) {
+    this.scene = scene
     this.durs = scene.beats.map(b => b.dur || 6.5)
     this.total = this.durs.reduce((a, b) => a + b, 0)
     this.kinds = Object.fromEntries(scene.elements.map(e => [e.id, e]))
@@ -43,17 +44,26 @@ export class AnimPlayer {
       this.actives.push(a.size * 3 > scene.elements.length * 2 ? new Set() : a)
     })
     this.t0 = performance.now(); this.paused = false; this.offset = 0; this.lastBeat = -1
-    this.loop = this.loop.bind(this)
-    requestAnimationFrame(this.loop)
   }
   get time() { return this.paused ? this.offset : this.offset + (performance.now() - this.t0) / 1000 }
   toggle() { if (this.paused) { this.t0 = performance.now(); this.paused = false } else { this.offset = this.time; this.paused = true } }
   seek(b) { let t = 0; for (let i = 0; i < b; i++) t += this.durs[i]; this.offset = t + 0.01; this.t0 = performance.now() }
+  /** 从别的播放器接过进度（2D ⇄ 3D 切换时用） */
+  resumeFrom(other) { this.offset = other.time; this.t0 = performance.now(); this.paused = other.paused }
   stop() { this.dead = true }
   beatAt(t) {
     let x = t % this.total
     for (let i = 0; i < this.durs.length; i++) { if (x < this.durs[i]) return [i, x]; x -= this.durs[i] }
     return [this.durs.length - 1, 0]
+  }
+}
+
+export class AnimPlayer extends Timeline {
+  constructor(canvas, scene, { onBeat } = {}) {
+    super(scene)
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.onBeat = onBeat
+    this.loop = this.loop.bind(this)
+    requestAnimationFrame(this.loop)
   }
   loop() {
     if (this.dead) return
