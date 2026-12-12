@@ -368,9 +368,15 @@ async function read(main, textId, jump) {
 
 // —— 动画播放 ——
 let player
+// 立体动画：先在《纯粹理性批判》上开放（德文原文与英译），设备不支持 WebGL 就只有 2D
+const THREE_D = /^kant-cpr-/
+let glOK
+const can3D = tgt => THREE_D.test(tgt?.textId || '') && (glOK ??= (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } })())
+const want3D = () => localStorage.getItem('pure.anim3d') !== '0'
 function openPlayer(scene, text, tgt, nav = {}, plain = null) {
   const sh = sheet(`<div class="bar"><h2>${scene.tier === 'supreme' ? `<span class="badge">${icon('crown', 12)}</span> ` : ''}${esc(scene.title)}</h2>
       ${nav.pos ? `<span class="hint">${nav.pos}</span>` : ''}
+      ${can3D(tgt) ? `<button class="btn small dim3d" data-dim aria-pressed="false" title="切换 2D / 3D（D）">3D</button>` : ''}
       <button class="btn small icon" data-full aria-label="全屏" title="全屏（F）">${icon('expand', 15)}</button>
       <button class="btn small icon" data-close aria-label="关闭" title="关闭（Esc）">${icon('x', 16)}</button></div>
     <div class="stagewrap"><canvas class="stage"></canvas>
@@ -385,11 +391,11 @@ function openPlayer(scene, text, tgt, nav = {}, plain = null) {
     ${scene.analysis ? `<p class="analysis">${esc(scene.analysis)}</p>` : ''}
     ${scene.symbols ? `<div class="steps">${Object.entries(scene.symbols).map(([k, v]) => `<div><span class="k">${esc(k)}</span><span>${esc(v.split('｜').join(' · '))}</span></div>`).join('')}</div>` : ''}
     <details style="margin-top:10px"><summary class="hint">原文</summary><p class="ptext">${esc(text)}</p></details>
-    <p class="hint keys">空格 播放/暂停 · ← → 切换节拍 · ↑ ↓ 上一段/下一段 · F 全屏 · Esc 关闭</p>`)
+    <p class="hint keys">空格 播放/暂停 · ← → 切换节拍 · ↑ ↓ 上一段/下一段 · ${can3D(tgt) ? 'D 切换 2D/3D · ' : ''}F 全屏 · Esc 关闭</p>`)
   const dots = sh.querySelector('.dots'), hl = sh.querySelector('.headline'), fill = sh.querySelector('.beatbar i')
   scene.beats.forEach((b, i) => { const d = document.createElement('button'); d.className = 'dot'; d.title = b.headline; d.setAttribute('aria-label', `第 ${i + 1} 拍：${b.headline}`); d.onclick = () => player.seek(i); dots.append(d) })
   let beat = 0
-  player = new AnimPlayer(sh.querySelector('canvas'), scene, {
+  const opts = {
     onBeat: (b) => {
       beat = b
       dots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === b))
@@ -397,7 +403,34 @@ function openPlayer(scene, text, tgt, nav = {}, plain = null) {
       const f = scene.beats[b].f
       sh.querySelectorAll('[data-step]').forEach(d => d.classList.toggle('dim', !(f == null || +d.dataset.step === f)))
     },
-  })
+  }
+  const wrap = sh.querySelector('.stagewrap'), flat = sh.querySelector('canvas.stage'), dimBtn = sh.querySelector('[data-dim]')
+  player = new AnimPlayer(flat, scene, opts)
+  // 2D ⇄ 3D：换播放器时接着原来的进度播
+  let mounting = 0
+  const mount = async (three) => {
+    const ticket = ++mounting, prev = player
+    let next
+    if (three) {
+      try {
+        const { AnimPlayer3D } = await import('./anim3d.js')
+        if (ticket !== mounting || player !== prev || !document.body.contains(sh)) return
+        next = new AnimPlayer3D(wrap, scene, { ...opts, onFail: () => { if (player === next) { toast(`${icon('sparkles', 16)} 这台设备暂时显示不了 3D，已换回 2D`); mount(false) } } })
+      } catch (err) {
+        console.warn('3D 动画不可用', err)
+        if (ticket !== mounting || !document.body.contains(sh)) return
+        toast(`${icon('sparkles', 16)} 这台设备暂时显示不了 3D，已换回 2D`); three = false
+        if (prev && !prev.is3D) { dimBtn && (dimBtn.textContent = '3D', dimBtn.setAttribute('aria-pressed', 'false')); return }
+      }
+    }
+    if (!next) next = new AnimPlayer(flat, scene, opts)
+    if (prev) { next.resumeFrom(prev); prev.stop() }
+    player = next
+    if (dimBtn) { dimBtn.setAttribute('aria-pressed', String(three)); dimBtn.title = three ? '换回平面动画（D）' : '换成立体动画（D）' }
+    pb.innerHTML = icon(player.paused ? 'play' : 'pause', 15)
+  }
+  const flip = () => { if (!dimBtn) return; const three = !player?.is3D; localStorage.setItem('pure.anim3d', three ? '1' : '0'); mount(three) }
+  if (dimBtn) { dimBtn.onclick = flip; if (want3D()) mount(true) }
   const tick = () => {
     if (!player || !document.body.contains(sh)) return
     const [b, p] = player.beatAt(player.time)
@@ -415,7 +448,7 @@ function openPlayer(scene, text, tgt, nav = {}, plain = null) {
   sh.querySelector('[data-full]').onclick = full
   // 在舞台上左右滑动切换段落
   const st = sh.querySelector('.stagewrap'); let x0 = null
-  st.addEventListener('touchstart', e => { x0 = e.touches[0].clientX }, { passive: true })
+  st.addEventListener('touchstart', e => { x0 = player?.is3D ? null : e.touches[0].clientX }, { passive: true })
   st.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) (dx < 0 ? nav.next : nav.prev)?.() })
   sh._onKey = (e) => {
     if (typing(e)) return
@@ -426,6 +459,7 @@ function openPlayer(scene, text, tgt, nav = {}, plain = null) {
     else if (e.key === 'ArrowDown' && nav.next) { e.preventDefault(); nav.next() }
     else if (e.key === 'ArrowUp' && nav.prev) { e.preventDefault(); nav.prev() }
     else if (e.key.toLowerCase() === 'f') full()
+    else if (e.key.toLowerCase() === 'd') flip()
   }
 }
 
