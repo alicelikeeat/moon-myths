@@ -1,0 +1,119 @@
+name: Build Pure Android APK
+
+# 安卓版 = android/ 下的轻量外壳 + 打包进去的网页版（web/ 和 texts / anims / comments / plain）。
+# 发布时由 build-ipa.yml 调用，APK 和 IPA 放进同一个 Release；
+# 改动安卓壳或网页的 PR 也会跑一遍，产物在这次运行的 Artifacts 里，可以下载试装。
+#
+# 固定签名（可选）：在仓库 Settings → Secrets 里加
+#   ANDROID_KEYSTORE_BASE64（keystore 文件的 base64）、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS、
+#   ANDROID_KEY_PASSWORD（和 keystore 密码相同可以不加）
+# 有了它，新版本可以直接覆盖安装；没有时用每次构建临时生成的调试密钥签名，升级前要先卸载旧版。
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "版本号，例如 3.31"
+        type: string
+        required: true
+      build:
+        description: "versionCode（递增整数）"
+        type: string
+        required: true
+      tag:
+        description: "要上传到的 Release 标签，留空则只生成 Artifact"
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - "android/**"
+      - "web/**"
+      - "tools/web/catalog.py"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VER: ${{ inputs.version || format('0.0.{0}', github.run_number) }}
+      BUILD: ${{ inputs.build || github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Bundle the web version into the app
+        run: |
+          SITE=android/app/src/main/assets/site
+          rm -rf "$SITE"; mkdir -p "$SITE/data"
+          cp -R web/. "$SITE/"
+          rm -f "$SITE/sw.js" "$SITE/404.html"          # App 里本来就离线，不需要 service worker
+          cp -R texts anims comments plain "$SITE/data/"
+          cp Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png "$SITE/icon.png"
+          python3 tools/web/catalog.py "$SITE/data"
+          test -f "$SITE/index.html" && test -f "$SITE/data/catalog.json"
+          du -sh "$SITE"
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pure.keystore"
+            {
+              echo "PURE_KEYSTORE=$RUNNER_TEMP/pure.keystore"
+              echo "PURE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "PURE_KEY_ALIAS=$KEY_ALIAS"
+              echo "PURE_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "SIGNED=fixed" >> "$GITHUB_ENV"
+            echo "使用固定签名密钥"
+          else
+            echo "SIGNED=debug" >> "$GITHUB_ENV"
+            echo "没有配置固定签名密钥，用临时调试密钥签名"
+          fi
+
+      - name: Build APK
+        run: |
+          gradle -p android --no-daemon assembleRelease \
+            -PpureVersionName="$VER" -PpureVersionCode="$BUILD"
+          cp android/app/build/outputs/apk/release/app-release.apk "Pure-v$VER.apk"
+          ls -lh "Pure-v$VER.apk"
+          # 确认 APK 里真的带着网页和全文
+          unzip -l "Pure-v$VER.apk" | grep -E "assets/site/(index.html|js/app.js|data/catalog.json)$"
+          test "$(unzip -l "Pure-v$VER.apk" | grep -c 'assets/site/data/texts/')" -gt 10
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pure-v${{ env.VER }}-android
+          path: Pure-v${{ env.VER }}.apk
+
+      - name: Add the APK to the release
+        if: ${{ inputs.tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" "Pure-v$VER.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          # 在发布说明里补上安卓版的安装说明
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > body.md
+          if ! grep -q "Pure-v$VER.apk" body.md; then
+            {
+              echo
+              echo "Pure-v$VER.apk：安卓版（Android 7 以上），下载后打开，按提示允许安装即可。全文和动画都在 App 里，离线可读。"
+              if [ "$SIGNED" = "debug" ]; then echo "安卓版暂时用临时密钥签名：升级前请先卸载旧版（阅读进度和讨论身份会清空）。"; fi
+            } >> body.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file body.md
+          fi

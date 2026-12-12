@@ -1,0 +1,48 @@
+// Pure 安卓版：一个只装网页版的轻量外壳。网页、全文、动画都打包在 APK 里，离线可读。
+// 版本号由发布流程传进来：gradle assembleRelease -PpureVersionName=3.31 -PpureVersionCode=123
+plugins {
+    id "com.android.application"
+}
+
+def ks = System.getenv("PURE_KEYSTORE")   // 有固定签名密钥时用它，没有就用调试密钥（每次构建都不同）
+
+android {
+    namespace "io.github.alicelikeeat.pure"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.github.alicelikeeat.pure"
+        minSdk 24
+        targetSdk 35
+        versionCode((project.findProperty("pureVersionCode") ?: "1") as int)
+        versionName((project.findProperty("pureVersionName") ?: "0.0") as String)
+    }
+
+    signingConfigs {
+        if (ks) {
+            release {
+                storeFile file(ks)
+                storePassword System.getenv("PURE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PURE_KEY_ALIAS")
+                keyPassword System.getenv("PURE_KEY_PASSWORD") ?: System.getenv("PURE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}

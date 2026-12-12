@@ -8,6 +8,9 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const REPO = 'https://github.com/alicelikeeat/moon-myths'
 const SOURCE = 'https://alicelikeeat.github.io/moon-myths/altstore.json'
+// 在 Pure 安卓 App 里运行（android/ 下的外壳会在 UA 末尾加 PureApp/Android）
+const inApp = /PureApp\/Android/.test(navigator.userAgent)
+if (inApp) document.documentElement.classList.add('in-app')
 const cache = new Map()
 // 轻提示
 export function toast(msg) {
@@ -21,7 +24,7 @@ function remember(item) {   // {textId, p, title, sec}
   const r = recent().filter(x => x.textId !== item.textId)
   r.unshift({ ...item, ts: Date.now() }); localStorage.setItem('pure.recent', JSON.stringify(r.slice(0, 8)))
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !inApp) navigator.serviceWorker.register('sw.js').catch(() => {})
 const getJSON = (p) => { if (!cache.has(p)) cache.set(p, fetch(p).then(r => r.ok ? r.json() : null).catch(() => null)); return cache.get(p) }
 const catalog = () => getJSON('data/catalog.json')
 
@@ -47,6 +50,16 @@ addEventListener('keydown', e => {
   sh._onKey?.(e)
 })
 addEventListener('DOMContentLoaded', route)
+// 安卓 App 的返回键：先关掉最上层的弹层。返回 true 表示已处理，否则 App 再后退一页
+window.pureBack = () => {
+  if (document.fullscreenElement) { document.exitFullscreen(); return true }
+  const dlg = document.querySelector('dialog[open]')
+  if (dlg) { const b = dlg.querySelector('button[value="no"], [data-ok]'); b ? b.click() : dlg.close(); return true }
+  if (document.querySelector('.sheet-bg')) { closeSheet(); return true }
+  const fx = document.querySelector('.finder:not([hidden]) [data-x]')
+  if (fx) { fx.click(); return true }
+  return false
+}
 
 // —— 首页 ——
 async function landing(main) {
@@ -126,21 +139,25 @@ async function landing(main) {
     }
     main.append(shelf)
   }
-  main.append(h(`<h2 class="sec" id="download">安装 iPhone 版</h2>`))
-  main.append(h(`<div class="glass download">
-    <div>Pure 是免费开源的 iOS 26 App（Liquid Glass 设计），不在 App Store 上架，可以用侧载工具免费安装：</div>
-    <div class="ctas">
-      <a class="btn gold" href="altstore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 AltStore</a>
-      <a class="btn" href="sidestore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 SideStore</a>
-      <a class="btn" href="${REPO}/releases/latest">${icon('phone', 16)} 下载 IPA</a>
-    </div>
-    <ol>
-      <li>在 iPhone 上装好 <a href="https://altstore.io">AltStore</a> 或 <a href="https://sidestore.io">SideStore</a>（也可用 TrollStore、Sideloadly）。</li>
-      <li>点上面的“添加到 AltStore / SideStore”，以后有新版本会自动提示更新。</li>
-      <li>或者下载 IPA，用你习惯的工具自签安装。需要 iOS 26。</li>
-    </ol>
-    <div class="hint">源地址：<code>${SOURCE}</code></div>
-  </div>`))
+  if (!inApp) {
+    main.append(h(`<h2 class="sec" id="download">安装 App</h2>`))
+    main.append(h(`<div class="glass download">
+      <div>Pure 有 iPhone 版（iOS 26，Liquid Glass 设计）和安卓版，都免费开源，不在应用商店上架，可以直接下载安装：</div>
+      <div class="ctas">
+        <a class="btn gold" href="altstore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 AltStore</a>
+        <a class="btn" href="sidestore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 SideStore</a>
+        <a class="btn" href="${REPO}/releases/latest">${icon('phone', 16)} 下载 IPA</a>
+        <a class="btn" href="${REPO}/releases/latest">${icon('download', 16)} 下载安卓 APK</a>
+      </div>
+      <ol>
+        <li>在 iPhone 上装好 <a href="https://altstore.io">AltStore</a> 或 <a href="https://sidestore.io">SideStore</a>（也可用 TrollStore、Sideloadly）。</li>
+        <li>点上面的“添加到 AltStore / SideStore”，以后有新版本会自动提示更新。</li>
+        <li>或者下载 IPA，用你习惯的工具自签安装。需要 iOS 26。</li>
+        <li>安卓手机：在发布页下载 <code>Pure-vX.Y.apk</code>，打开后按提示允许安装即可。需要 Android 7 以上，全文和动画都在 App 里，离线也能读。</li>
+      </ol>
+      <div class="hint">源地址：<code>${SOURCE}</code></div>
+    </div>`))
+  }
   main.append(h(`<div class="foot"><a href="${REPO}">${icon('code', 14)} GitHub 开源</a> · MIT 许可 · 原典均为公有领域文本<br>讨论通过 <a href="https://nostr.com">Nostr</a> 公开网络传播，不经过任何自有服务器</div>`))
 }
 
@@ -340,7 +357,8 @@ async function read(main, textId, jump) {
       const link = h(`<button class="btn small ghost more-act" title="复制本段链接">${icon('link', 14)}</button>`)
       link.onclick = async () => {
         const fp = await fingerprint(paras[i].text), url = `https://alicelikeeat.github.io/moon-myths/r/${textId}/${fp}`
-        if (navigator.share && matchMedia('(hover: none)').matches) navigator.share({ title: target(i).title, text: paras[i].text.slice(0, 80), url }).catch(() => {})
+        if (window.PureAndroid?.share) PureAndroid.share(target(i).title, paras[i].text.slice(0, 80), url)
+        else if (navigator.share && matchMedia('(hover: none)').matches) navigator.share({ title: target(i).title, text: paras[i].text.slice(0, 80), url }).catch(() => {})
         else { await navigator.clipboard?.writeText(url); toast(`${icon('check', 16)} 已复制本段链接`) }
       }
       acts.append(link)

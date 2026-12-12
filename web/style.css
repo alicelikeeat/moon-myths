@@ -73,6 +73,8 @@ h2.sec { font-family: var(--serif); font-size: 1.5rem; margin: 40px 0 14px }
 .book .s { color: var(--ink2); font-size: .9rem; margin-top: 8px; line-height: 1.55 }
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-size: .75rem; font-weight: 600 }
 .download { padding: 24px; display: grid; gap: 14px }
+/* 安卓 App 里不显示网站页脚（静态书目页只在网站上有） */
+.in-app body > footer { display: none }
 .download ol { margin: 0; padding-left: 1.2em; color: var(--ink2); line-height: 1.8 }
 .foot { text-align: center; color: var(--ink3); font-size: .85rem; line-height: 1.8; margin-top: 60px }
 

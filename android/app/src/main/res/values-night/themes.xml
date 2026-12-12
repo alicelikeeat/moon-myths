@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色主题：网页里的 prefers-color-scheme 也会跟着变成 dark -->
+    <style name="Theme.Pure" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pure_bg</item>
+        <item name="android:colorBackground">@color/pure_bg</item>
+        <item name="android:statusBarColor">@color/pure_bg</item>
+        <item name="android:navigationBarColor">@color/pure_bg</item>
+    </style>
+</resources>

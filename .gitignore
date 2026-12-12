@@ -3,3 +3,8 @@ build/
 Payload/
 *.ipa
 __pycache__/
+# 安卓：Gradle 缓存和打包时复制进来的网页版
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/
+*.apk
