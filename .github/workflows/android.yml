@@ -4,10 +4,12 @@ name: Build Pure Android APK
 # 发布时由 build-ipa.yml 调用，APK 和 IPA 放进同一个 Release；
 # 改动安卓壳或网页的 PR 也会跑一遍，产物在这次运行的 Artifacts 里，可以下载试装。
 #
-# 固定签名（可选）：在仓库 Settings → Secrets 里加
-#   ANDROID_KEYSTORE_BASE64（keystore 文件的 base64）、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS、
-#   ANDROID_KEY_PASSWORD（和 keystore 密码相同可以不加）
-# 有了它，新版本可以直接覆盖安装；没有时用每次构建临时生成的调试密钥签名，升级前要先卸载旧版。
+# 固定签名：有了它新版本可以直接覆盖安装；没有时用每次构建临时生成的调试密钥签名，升级前要先卸载旧版。
+#   方式一（推荐，只要一个 secret）：在仓库 Settings → Secrets and variables → Actions 里加
+#     ANDROID_KEYSTORE_PASSWORD（至少 16 个字符的随机密码），然后运行一次 android-keygen.yml。
+#     它会生成密钥、用这个密码加密后存成 android/signing/pure.keystore.enc。
+#   方式二：自己准备 keystore，加 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS、
+#     ANDROID_KEY_PASSWORD（和 keystore 密码相同可以不加）。
 on:
   workflow_call:
     inputs:
@@ -69,20 +71,35 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
+          ENC=android/signing/pure.keystore.enc
+          KS="$RUNNER_TEMP/pure.keystore"
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pure.keystore"
+            # 方式一：整个 keystore 放在 secret 里
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            ALIAS="$KEY_ALIAS"
+          elif [ -f "$ENC" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            # 方式二：仓库里是加密过的 keystore（android-keygen.yml 生成），用密码解开
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$ENC" -out "$KS" -pass env:KEYSTORE_PASSWORD
+            ALIAS=pure
+          fi
+          if [ -f "$KS" ]; then
             {
-              echo "PURE_KEYSTORE=$RUNNER_TEMP/pure.keystore"
+              echo "PURE_KEYSTORE=$KS"
               echo "PURE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-              echo "PURE_KEY_ALIAS=$KEY_ALIAS"
+              echo "PURE_KEY_ALIAS=$ALIAS"
               echo "PURE_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
             } >> "$GITHUB_ENV"
             echo "SIGNED=fixed" >> "$GITHUB_ENV"
             echo "使用固定签名密钥"
+          elif [ -f "$ENC" ] && [ -n "$RELEASE_TAG" ]; then
+            # 已经有固定密钥却拿不到密码：宁可不发 APK，也不要发一个装不上去的升级包
+            echo "::error::仓库里有加密的签名密钥，但没有 ANDROID_KEYSTORE_PASSWORD，无法签名正式版 APK"
+            exit 1
           else
             echo "SIGNED=debug" >> "$GITHUB_ENV"
-            echo "没有配置固定签名密钥，用临时调试密钥签名"
+            echo "没有可用的固定签名密钥，用临时调试密钥签名"
           fi
 
       - name: Build APK

@@ -1,0 +1,57 @@
+name: Android signing key (one-time)
+
+# 给安卓版生成固定签名密钥，只需要做一次。
+# 1. 在仓库 Settings → Secrets and variables → Actions → New repository secret 里添加
+#    ANDROID_KEYSTORE_PASSWORD：至少 16 个字符的随机密码，同时存进你的密码管理器（它就是密钥的备份）。
+# 2. 这个文件合并到 main 时会自动运行一次；也可以在 Actions 页手动 Run workflow。
+# 生成的密钥用这个密码加密（AES-256，PBKDF2 60 万次）后存成 android/signing/pure.keystore.enc，
+# 仓库里只有加密文件；之后每次发布的 APK 都用它签名，新版本可以直接覆盖安装。
+# 已经有密钥时不会再生成：换密钥会让已经装上的 App 无法升级。
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/android-keygen.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keygen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate, encrypt and commit the signing key
+        env:
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          ENC=android/signing/pure.keystore.enc
+          if [ -f "$ENC" ]; then
+            echo "已经有签名密钥，不再生成。"
+            exit 0
+          fi
+          if [ -z "$PW" ]; then
+            echo "::error::还没有 ANDROID_KEYSTORE_PASSWORD。先在 Settings → Secrets and variables → Actions 里添加，再重新运行这个 workflow。"
+            exit 1
+          fi
+          if [ ${#PW} -lt 16 ]; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD 太短，至少要 16 个字符。"
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/pure.keystore"
+          keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias pure \
+            -keyalg RSA -keysize 4096 -validity 36500 \
+            -dname "CN=Pure, O=alicelikeeat" \
+            -storepass:env PW -keypass:env PW
+          mkdir -p android/signing
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$KS" -out "$ENC" -pass env:PW
+          # 解密核对一遍，确认以后能用同一个密码解开
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$ENC" -pass env:PW | cmp - "$KS"
+          keytool -list -keystore "$KS" -storepass:env PW | grep -i "fingerprint"
+          rm -f "$KS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add "$ENC"
+          git commit -m "Add encrypted Android signing key"
+          git push

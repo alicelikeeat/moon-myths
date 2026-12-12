@@ -25,6 +25,6 @@
 
 App 代码有改动并推送到 `main` 时，GitHub Actions 自动编译并在 Releases 发布 `Pure-vX.Y-unsigned.ipa`。版本号每次发布自动加 0.1（从 v1.1 开始）；要跳大版本，把 `VERSION` 文件改成例如 `2.0`。需要自行签名后安装（TrollStore、AltStore、Sideloadly 等）。
 
-同一次发布里还会附带安卓版 `Pure-vX.Y.apk`：`android/` 下是一个只装网页版的轻量外壳（WebView），构建时把 `web/` 和 texts / anims / comments / plain 一起打包进去，见 `.github/workflows/android.yml`。改动安卓壳或网页的 PR 也会编译一次 APK，放在那次运行的 Artifacts 里。
+同一次发布里还会附带安卓版 `Pure-vX.Y.apk`：`android/` 下是一个只装网页版的轻量外壳（WebView），构建时把 `web/` 和 texts / anims / comments / plain 一起打包进去，见 `.github/workflows/android.yml`。改动安卓壳或网页的 PR 也会编译一次 APK，放在那次运行的 Artifacts 里。安卓版的固定签名密钥由 `android-keygen.yml` 生成一次，用 secret `ANDROID_KEYSTORE_PASSWORD` 加密后存成 `android/signing/pure.keystore.enc`，之后的 APK 都用它签名，可以直接覆盖安装。
 
 最低 iOS 26。界面全部使用 Liquid Glass（`glassEffect`、`GlassEffectContainer`、`.glass` 按钮），动画也用玻璃质感绘制；图标为纯白玻璃设计。
