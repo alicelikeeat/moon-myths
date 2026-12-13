@@ -362,7 +362,7 @@ private struct ReaderContent: View {
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy; var id: String { rawValue } }
 
     private var supremeItems: [SupremeItem] {
         anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
@@ -464,6 +464,10 @@ private struct ReaderContent: View {
                 } else if let last = ReaderPrefs.lastPosition(doc.id), last > 0 {
                     proxy.scrollTo(last, anchor: .top)
                 }
+                #if DEBUG
+                // 截图用：`-openAntinomy` 打开二律背反对照
+                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
+                #endif
                 if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {
                     parallelLang = pa.lang
                     parallel = Dictionary(uniqueKeysWithValues: pa.paras.enumerated().filter { !$0.element.isEmpty }.map { ($0.offset, $0.element) })
@@ -492,6 +496,9 @@ private struct ReaderContent: View {
                     Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
                     if !supremeItems.isEmpty {
                         Button("至高目录", systemImage: "crown") { sheet = .supreme }
+                    }
+                    if doc.id.hasPrefix("kant-cpr") {
+                        Button("二律背反对照", systemImage: "arrow.left.arrow.right") { sheet = .antinomy }
                     }
                 } label: {
                     Label("目录", systemImage: "list.bullet")
@@ -533,6 +540,7 @@ private struct ReaderContent: View {
             case .toc: TOCSheet(doc: doc, starts: sectionStart) { jump($0) }
             case .search: SearchSheet(paras: paras) { jump($0) }
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
+            case .antinomy: AntinomyCompareView(textId: doc.id) { jump($0) }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
             case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn,
                                                 parallelOn: $parallelOn,

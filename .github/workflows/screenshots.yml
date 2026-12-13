@@ -131,6 +131,13 @@ jobs:
             run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "antinomy" ]; then
+            A="-openReader kant-cpr -autoDownload -openAntinomy"
+            run_shot "antinomy-1-playing" $A -readerLang english -antinomy 0 -appearance light
+            run_shot "antinomy-3-done" $A -readerLang english -antinomy 2 -antinomyDone -appearance light
+            run_shot "antinomy-4-done-dark" $A -readerLang original -antinomy 3 -antinomyDone -appearance dark
+            run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
+          fi
           if [ "${{ inputs.only }}" = "parallel" ]; then
             P="-openReader kant-cpr -autoDownload -alignRef kant-parallel -readerQueryAny"
             run_shot "parallel-en-sensibility" $P -readerLang english -readerQuery "We apply the term sensibility" -appearance light
