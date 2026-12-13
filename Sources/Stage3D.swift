@@ -27,10 +27,18 @@ func model(_ mesh: MeshResource, _ m: any RealityKit.Material, at p: SIMD3<Float
     return e
 }
 
+/// 立体文字网格缓存：切换视图、重建场景时不再重新排字（同一个名字、同一字号只生成一次）
+private var textMeshCache: [String: MeshResource] = [:]
+
 func text3D(_ s: String, size: CGFloat, color: UIColor = UIColor(white: 0.12, alpha: 1)) -> Entity {
     let holder = Entity()
-    let mesh = MeshResource.generateText(s, extrusionDepth: Float(size) * 0.1, font: .systemFont(ofSize: size * 1.35, weight: .medium),
+    let key = "\(s)|\(size)"
+    let mesh: MeshResource
+    if let m = textMeshCache[key] { mesh = m } else {
+        mesh = MeshResource.generateText(s, extrusionDepth: Float(size) * 0.1, font: .systemFont(ofSize: size * 1.35, weight: .medium),
                                          containerFrame: .zero, alignment: .center, lineBreakMode: .byWordWrapping)
+        textMeshCache[key] = mesh
+    }
     let t = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
     t.position = -mesh.bounds.center
     holder.addChild(t)
@@ -184,6 +192,15 @@ final class StageRuntime {
     var t = 0.0
     var cur: CamState?
     var size: CGSize = .zero
+    /// 舞台开始的时刻：refs.now 从 0 起算，正弦脉动用 Float 计算时不丢精度
+    var start = 0.0
+    /// RealityKit 每帧回调（不再让 SwiftUI 每秒重算 60 次 3D 视图）
+    var sub: EventSubscription?
+    /// 打开评分页等全屏内容时暂停逐帧动画
+    var paused = false
+    var reduceMotion = false
+    /// 正在缩放（放大或复原）的人物
+    var scaling: Set<String> = []
 }
 
 /// 场景可以提供的交互钩子
@@ -233,14 +250,14 @@ struct HomeStage3D: View {
     @State private var candidateAt: CGPoint = .zero
     @State private var detail: Thinker?
     @State private var prototype: Thinker?
+    @Namespace private var glassNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var initial: CamState { CamState(eye: eye, target: target) }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: detail != nil)) { tl in
-            let now = tl.date.timeIntervalSinceReferenceDate
-            RealityView { content in
+        // 逐帧更新由 RealityKit 的帧回调驱动：SwiftUI 只在状态变化时才重算这一层
+        RealityView { content in
                 let root = Entity()
                 root.name = "root"
                 build(root, refs)
@@ -264,8 +281,9 @@ struct HomeStage3D: View {
                     l.look(at: .zero, from: from, relativeTo: nil)
                     content.add(l)
                 }
-            } update: { _ in
-                step(now)
+                rt.sub = content.subscribe(to: SceneEvents.Update.self) { _ in
+                    step(CACurrentMediaTime())
+                }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { rt.size = $0 }
             .gesture(
@@ -315,7 +333,11 @@ struct HomeStage3D: View {
             .accessibilityAction(named: "返回全景") { overview() }
             .accessibilityAction(named: "人物详情") { if let id = selected { detail = thinkers.first { $0.id == id } } }
             .accessibilityAction(named: "查看原型") { if let id = selected, statueRecord(id) != nil { prototype = thinkers.first { $0.id == id } } }
-        }
+        .onAppear { rt.reduceMotion = reduceMotion }
+        .onChange(of: reduceMotion) { _, v in rt.reduceMotion = v }
+        .onChange(of: detail?.id) { _, v in rt.paused = v != nil || prototype != nil }
+        .onChange(of: prototype?.id) { _, v in rt.paused = v != nil || detail != nil }
+        .onDisappear { rt.sub?.cancel(); rt.sub = nil }
         .safeAreaInset(edge: .top, spacing: 0) {
             HomeTitle(title: title, subtitle: subtitle).padding(.bottom, 8)
         }
@@ -331,17 +353,38 @@ struct HomeStage3D: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if let id = selected, let t = thinkers.first(where: { $0.id == id }) {
-                infoBar(t).transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                Label(group.flatMap { g in hooks.groupHint?(refs, g) } ?? hint, systemImage: "hand.tap")
-                    .font(.caption2).foregroundStyle(Color.primary.opacity(0.6))
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.bottom, 16)
+            // 底部只有一块玻璃：平时是提示胶囊，选中人时变形成人物信息条；展开一层（一重天、穹顶）时旁边分出“收起”
+            GlassEffectContainer(spacing: 14) {
+                HStack(spacing: 8) {
+                    if let id = selected, let t = thinkers.first(where: { $0.id == id }) {
+                        infoBar(t)
+                    } else {
+                        Label(group.flatMap { g in hooks.groupHint?(refs, g) } ?? hint, systemImage: group == nil ? "hand.tap" : "square.3.layers.3d")
+                            .font(.caption2).foregroundStyle(Color.primary.opacity(group == nil ? 0.6 : 0.85))
+                            .contentTransition(.opacity)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .glassEffect(group == nil ? .regular : Glass.regular.tint(fameGold.opacity(0.18)), in: .capsule)
+                            .glassEffectID("bottom", in: glassNS)
+                        if group != nil {
+                            Button { setGroup(nil) } label: {
+                                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color.primary.opacity(0.75))
+                                    .frame(width: 34, height: 34)
+                            }
+                            .buttonStyle(.plain)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .glassEffectID("groupClose", in: glassNS)
+                            .accessibilityLabel("收起")
+                            .accessibilityIdentifier("stage.groupClose")
+                        }
+                    }
+                }
             }
+            .padding(.horizontal, selected == nil ? 0 : 14)
+            .padding(.bottom, selected == nil ? 16 : 12)
         }
-        .animation(.spring(duration: 0.4, bounce: 0.2), value: selected)
+        .animation(.spring(duration: 0.45, bounce: 0.18), value: selected)
+        .animation(.spring(duration: 0.4, bounce: 0.2), value: group)
         .animation(.spring(duration: 0.3, bounce: 0.2), value: candidates)
         .onAppear {
             // 截图用：-stageSelect <人物 id> 在入场后自动聚焦
@@ -349,6 +392,10 @@ struct HomeStage3D: View {
             if let i = args.firstIndex(of: "-stageSelect"), i + 1 < args.count {
                 let id = args[i + 1]
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if refs.people[id] != nil { select(id) } }
+            }
+            // 截图用：-stageGroup <组号> 在入场后自动展开一层（一重天、穹顶）
+            if let i = args.firstIndex(of: "-stageGroup"), i + 1 < args.count, let g = Int(args[i + 1]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { setGroup(g) }
             }
         }
         .sheet(item: $detail) { FameSheet(thinker: $0) }
@@ -359,10 +406,14 @@ struct HomeStage3D: View {
 
     // MARK: 逐帧
 
-    private func step(_ now: Double) {
+    private func step(_ clock: Double) {
+        if rt.start == 0 { rt.start = clock }
+        let now = clock - rt.start
         let dt = rt.last == 0 ? 0 : min(0.2, now - rt.last)
         rt.last = now
+        if rt.paused { return }
         refs.now = now
+        let reduceMotion = rt.reduceMotion
         // 触摸、选中人或组时暂停自转（入场动画照常播完），被看的东西不会从镜头里转走
         if reduceMotion { rt.t = max(rt.t, entrance) }   // 减少动态效果：跳过入场与自转
         else if (selected == nil && group == nil && dragBase == nil && pinchBase == nil) || rt.t < entrance { rt.t += dt }
@@ -381,6 +432,15 @@ struct HomeStage3D: View {
         rt.cur = c
         refs.camPos = c.position
         refs["cam"]?.look(at: c.target, from: c.position, relativeTo: nil)
+        // 选中的人平滑放大，取消时平滑复原（原来是一下子跳到 1.3 倍）
+        for id in rt.scaling {
+            guard let e = refs.people[id] else { rt.scaling.remove(id); continue }
+            let goalScale: Float = id == selected ? 1.3 : 1
+            if refs.values["sc:" + id] == nil { refs.values["sc:" + id] = e.scale.x }
+            let v = reduceMotion ? goalScale : approach(refs, "sc:" + id, goalScale, 0.2)
+            e.scale = .init(repeating: v)
+            if v == goalScale && id != selected { rt.scaling.remove(id); refs.values["sc:" + id] = nil }
+        }
         if let halo = refs["halo"] {
             if let id = selected, let e = refs.people[id] {
                 halo.position = e.position(relativeTo: nil)
@@ -477,10 +537,10 @@ struct HomeStage3D: View {
 
     private func select(_ id: String, keepDistance: Bool = false) {
         if selected == nil { saved = goal ?? initial }
-        if let old = selected { refs.people[old]?.scale = .one }
+        if let old = selected { rt.scaling.insert(old) }
         selected = id
         refs.selected = id
-        refs.people[id]?.scale = .init(repeating: 1.3)
+        rt.scaling.insert(id)
         var g = goal ?? initial
         if let pose = hooks.focusPose?(refs, id) {
             g.pitch = pose.0; g.dist = pose.1
@@ -493,7 +553,7 @@ struct HomeStage3D: View {
     }
 
     private func deselect() {
-        if let old = selected { refs.people[old]?.scale = .one }
+        if let old = selected { rt.scaling.insert(old) }
         selected = nil
         refs.selected = nil
         goal = saved ?? initial
@@ -503,7 +563,7 @@ struct HomeStage3D: View {
     }
 
     private func setGroup(_ g: Int?) {
-        if let old = selected { refs.people[old]?.scale = .one }
+        if let old = selected { rt.scaling.insert(old) }
         selected = nil
         refs.selected = nil
         saved = nil
@@ -524,7 +584,7 @@ struct HomeStage3D: View {
     }
 
     private func overview() {
-        if let old = selected { refs.people[old]?.scale = .one }
+        if let old = selected { rt.scaling.insert(old) }
         selected = nil; refs.selected = nil
         group = nil; refs.group = nil; refs.groupSince = refs.now
         saved = nil; groupSaved = nil
@@ -587,8 +647,7 @@ struct HomeStage3D: View {
             }
         }
         .padding(14)
-        .modifier(FameCardStyle(tier: tier, region: t.region, radius: 24))
-        .padding(.horizontal, 14).padding(.bottom, 12)
+        .modifier(FameCardStyle(tier: tier, region: t.region, radius: 24, glassID: "bottom", glassNS: glassNS))
     }
 
     @ViewBuilder

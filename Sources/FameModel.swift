@@ -145,6 +145,9 @@ struct FameCardStyle: ViewModifier {
     let tier: FameTier
     let region: Region
     var radius: CGFloat = 28
+    /// 可选：给这块玻璃一个 glassEffectID，让它能和同一容器里的其他玻璃互相变形
+    var glassID: String? = nil
+    var glassNS: Namespace.ID? = nil
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
         let border = LinearGradient(colors: tier.sheen, startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -154,18 +157,29 @@ struct FameCardStyle: ViewModifier {
             content
                 .background((scheme == .dark ? Color.black : Color.white).opacity(0.86), in: .rect(cornerRadius: radius))
                 .glassEffect(.regular, in: .rect(cornerRadius: radius))
+                .optionalGlassID(glassID, glassNS)
                 .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: 0.9))
                 .overlay(RoundedRectangle(cornerRadius: radius - 5).strokeBorder(champagne.opacity(0.4), lineWidth: 0.5).padding(5))
         case .fine:
             // 精致：纯金染色玻璃，金色细线
             content
                 .glassEffect(Glass.regular.tint(pureGold.opacity(0.16)), in: .rect(cornerRadius: radius))
+                .optionalGlassID(glassID, glassNS)
                 .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: 0.8))
         case .plain, .unrated:
             // 专业：钻石般清透的玻璃，冷白细线
             content
                 .glassEffect(Glass.regular.tint(diamond.opacity(0.22)), in: .rect(cornerRadius: radius))
+                .optionalGlassID(glassID, glassNS)
                 .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border.opacity(0.8), lineWidth: 0.6))
         }
+    }
+}
+
+extension View {
+    /// 有 id 和命名空间时才加 glassEffectID
+    @ViewBuilder
+    func optionalGlassID(_ id: String?, _ ns: Namespace.ID?) -> some View {
+        if let id, let ns { glassEffectID(id, in: ns) } else { self }
     }
 }
