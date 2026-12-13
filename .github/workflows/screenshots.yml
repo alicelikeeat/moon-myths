@@ -138,6 +138,26 @@ jobs:
             run_shot "antinomy-4-done-dark" $A -readerLang original -antinomy 3 -antinomyDone -appearance dark
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
+          if [ "${{ inputs.only }}" = "kant-all" ]; then
+            R="-openReader kant-cpr -autoDownload -readerQueryAny -alignRef kant-commentary-zh -dataRef kant-commentary-zh"
+            run_shot "parallel-en-sensibility" $R -readerLang english -readerQuery "We apply the term sensibility" -appearance light
+            run_shot "parallel-de-orig" $R -readerLang original -readerQuery "Ich sollte meinen, die Beispiele" -appearance light
+            run_shot "parallel-de-preface" $R -readerLang original -readerQuery "Ob die Bearbeitung der Erkenntnisse" -appearance light
+            run_shot "antinomy-1-playing" $R -openAntinomy -readerLang english -antinomy 0 -appearance light
+            run_shot "antinomy-4-done-dark" $R -openAntinomy -readerLang original -antinomy 3 -antinomyDone -appearance dark
+            run_shot "structure-1-new" $R -openStructure -readerLang english -appearance light
+            run_shot "structure-2-deduction" $R -openStructure -readerLang english -readerQuery "Of the Possibility of a Conjunction" -appearance light
+            run_shot "structure-3-late" $R -openStructure -readerLang english -readerQuery "To this highest standpoint I am conducted" -appearance light
+            run_shot "terms-1-en" $R -readerLang english -readerQuery "In whatsoever mode, or by whatsoever means" -appearance light
+            run_shot "terms-2-card" $R -readerLang english -readerQuery "The first pure cognition of understanding, then" -termCard 统觉 -appearance light
+            run_shot "terms-3-de-dark" $R -readerLang original -readerQuery "Auf welche Art und durch welche Mittel" -termCard 直观 -appearance dark
+            run_shot "terms-4-glossary" $R -readerLang english -openTerms -appearance light
+            run_shot "plain-1-en-copernicus" $R -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
+            run_shot "plain-2-de-dark" $R -readerLang original -readerQuery "Daß alle unsere Erkenntnis mit der Erfahrung" -appearance dark
+            run_shot "kszh-1-en-copernicus" $R -openComments -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
+            run_shot "kszh-2-de-dark" $R -openComments -readerLang original -readerQuery "Daß alle unsere Erkenntnis mit der Erfahrung" -appearance dark
+            run_shot "kszh-3-en-space" $R -openComments -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
+          fi
           if [ "${{ inputs.only }}" = "commentary-zh" ]; then
             G="-openReader kant-cpr -autoDownload -readerQueryAny -openComments -dataRef kant-commentary-zh"
             run_shot "kszh-1-en-copernicus" $G -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
