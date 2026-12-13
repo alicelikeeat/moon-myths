@@ -131,6 +131,15 @@ jobs:
             run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "kantmap" ]; then
+            C="-conceptsRef kant-concept-map -pausePlayback -scrollBottom"
+            run_shot "kantmap-en-86-first" -openScene kant-cpr-en 86 $C -appearance light
+            run_shot "kantmap-en-222-seeded" -openScene kant-cpr-en 222 $C -conceptSeed 400 -appearance light
+            run_shot "kantmap-en-570-dark" -openScene kant-cpr-en 570 $C -conceptSeed 1339 -appearance dark
+            run_shot "kantmap-de-147" -openScene kant-cpr-de 147 $C -conceptSeed 300 -appearance light
+            run_shot "kantmap-lunyu-22" -openScene lunyu-zh 22 $C -conceptSeed 120 -appearance light
+            run_shot "kantmap-other-en" -openScene groundwork-en 0 $C -appearance light
+          fi
           if [ "${{ inputs.only }}" = "baihua" ]; then
             K="-keysRef gloss-baihua -pausePlayback"
             run_shot "baihua-keys-0" -openScene lunyu-zh 22 $K -appearance light

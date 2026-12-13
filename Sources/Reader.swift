@@ -516,7 +516,7 @@ private struct ReaderContent: View {
         }
         .alert("没有找到欧路词典", isPresented: $eudicMissing) { Button("好") {} } message: { Text("请先在 App Store 安装“欧路词典”，再从这里查词。") }
         .sheet(item: $playing) { a in
-            ParagraphAnimSheet(scene: a.scene, text: a.text, lang: doc.lang)
+            ParagraphAnimSheet(scene: a.scene, text: a.text, lang: doc.lang, textId: doc.id)
         }
         .sheet(item: $sheet) { s in
             switch s {

@@ -524,6 +524,7 @@ struct ParagraphAnimSheet: View {
     let scene: AnimScene
     let text: String
     var lang: String = "en"
+    var textId: String?
     @State private var clock = PlaybackClock()
     @State private var runtime: SceneRuntime
     @State private var gloss = GlossEngine()
@@ -537,10 +538,11 @@ struct ParagraphAnimSheet: View {
     @Environment(\.dismiss) private var dismiss
     private static let scrollBottom = ProcessInfo.processInfo.arguments.contains("-scrollBottom")
 
-    init(scene: AnimScene, text: String, lang: String = "en") {
+    init(scene: AnimScene, text: String, lang: String = "en", textId: String? = nil) {
         self.scene = scene
         self.text = text
         self.lang = lang
+        self.textId = textId
         _runtime = State(initialValue: SceneRuntime(scene))
         _shown = State(initialValue: scene)
     }
@@ -616,7 +618,7 @@ struct ParagraphAnimSheet: View {
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
         .task {
             keyGloss = await KeyGlossStore.shared.item(text: text)
-            concepts = await ConceptStore.shared.lookup(text: text)
+            concepts = await ConceptStore.shared.lookup(text: text, textId: textId, lang: lang)
         }
         .task(id: animLang) {
             let target = AnimLang(rawValue: animLang) ?? .zh
@@ -647,7 +649,7 @@ struct SceneLaunchView: View {
     var body: some View {
         Group {
             if let scene {
-                ParagraphAnimSheet(scene: scene, text: text, lang: String(textId.split(separator: "-").last ?? "en"))
+                ParagraphAnimSheet(scene: scene, text: text, lang: String(textId.split(separator: "-").last ?? "en"), textId: textId)
             } else {
                 ProgressView()
             }
