@@ -457,6 +457,21 @@ private struct ReaderContent: View {
                     try? await Task.sleep(for: .seconds(2.5))
                     withAnimation { if highlight == target { highlight = nil } }
                 }
+                #if DEBUG
+                // 截图用：跳到 -readerQuery 那段之后，再打开结构图，或把这一段的注疏滚进屏幕
+                let dargs = ProcessInfo.processInfo.arguments
+                if doc.id.hasPrefix("kant-cpr"), dargs.contains("-openStructure") {
+                    Task { try? await Task.sleep(for: .seconds(1)); sheet = .structure }
+                }
+                if ReaderView.debugOpenComments {
+                    Task {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        proxy.scrollTo(target, anchor: .bottom)
+                        try? await Task.sleep(for: .seconds(1))
+                        proxy.scrollTo(target, anchor: .bottom)
+                    }
+                }
+                #endif
             }
             .task {
                 guard paras.isEmpty else { return }
@@ -485,15 +500,9 @@ private struct ReaderContent: View {
                 #if DEBUG
                 // 截图用：`-openAntinomy` 打开二律背反对照
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
-                // 截图用：`-openComments` 时等对照、术语、注疏都加载完，再把那一段的段尾（注疏）滚进屏幕
-                if ReaderView.debugOpenComments, let q = query, let hit = firstMatch(q) {
-                    Task {
-                        try? await Task.sleep(for: .seconds(4))
-                        proxy.scrollTo(hit, anchor: .bottom)
-                    }
-                }
-                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure") {
-                    Task { try? await Task.sleep(for: .seconds(3.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
+                // 截图用：`-openStructure` 没有 -readerQuery 时直接打开；有的话等跳完再开（见 pendingJump）
+                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure"), query == nil {
+                    sheet = .structure
                 }
                 #endif
                 if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {
