@@ -21,8 +21,19 @@ final class DiscussionStore {
     private(set) var likes: [String: Set<String>] = [:]          // 评论 id → 点赞者
     private(set) var names: [String: String] = [:]               // 公钥 → 昵称
     private(set) var loading: Set<String> = []
-    private var loaded: Set<String> = []
+    /// 每本书上一次成功从中继取回的时间（秒）。以前每本书每次启动只取一次，
+    /// App 一直开着时，别处（网页、别的手机）后来发的评论和回复就永远看不到。
+    private var fetchedAt: [String: Int] = [:]
+    private var inflight: [String: Task<Void, Never>] = [:]
     private var deleted: Set<String> = []
+#if DEBUG
+    /// 截图用：`-discussStale <时间戳>` 假装这本书的缓存停在那一刻（第一次只取那之前的评论），用来验证之后能补回新回复
+    private var staleAt: Int? = {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-discussStale"), i + 1 < a.count else { return nil }
+        return Int(a[i + 1])
+    }()
+#endif
 
     var blocked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "nostrBlocked") ?? []) {
         didSet { UserDefaults.standard.set(Array(blocked), forKey: "nostrBlocked") }
@@ -49,20 +60,64 @@ final class DiscussionStore {
         return names[pk].flatMap { $0.isEmpty ? nil : $0 } ?? "读者 \(pk.prefix(4))"
     }
 
-    /// 取回一本书的全部讨论（每次启动每本书一次；下拉可刷新）
+    private static let anchorPrefix = "\(Nostr.site)/r/"
+
+    /// 收进一条评论；只收 Pure 自己的讨论（标签 #pure 是常见词，别的应用的帖子也会带上）。返回是否是新的
+    @discardableResult
+    func add(_ e: NostrEvent) -> Bool {
+        guard e.kind == 1111, let a = e.tag("I"), a.hasPrefix(Self.anchorPrefix) else { return false }
+        if byAnchor[a]?.contains(where: { $0.id == e.id }) ?? false { return false }
+        byAnchor[a, default: []].append(e)
+        return true
+    }
+
+    /// 这本书已知的全部评论 id
+    private func ids(of textId: String) -> [String] {
+        let p = "\(Self.anchorPrefix)\(textId)/"
+        return byAnchor.filter { $0.key.hasPrefix(p) }.flatMap { $0.value.map(\.id) }
+    }
+
+    /// 取回一本书的讨论。第一次取全部；之后只取上次之后的新评论，再刷新整本书的点赞与撤回。
+    /// 30 秒内重复调用直接跳过；force（打开讨论页、下拉刷新）总是去取。
     func loadBook(_ textId: String, force: Bool = false) async {
-        guard force || !loaded.contains(textId), !loading.contains(textId) else { return }
-        loading.insert(textId)
-        defer { loading.remove(textId) }
-        let evs = await RelayPool.query(["kinds": [1111], "#t": ["pure-\(textId)"], "limit": 2000])
-        var m = byAnchor
-        for e in evs where e.kind == 1111 {
-            guard let a = e.tag("I") else { continue }
-            if !(m[a]?.contains { $0.id == e.id } ?? false) { m[a, default: []].append(e) }
+        if let t = inflight[textId] {
+            await t.value
+            if !force { return }
         }
-        byAnchor = m
-        loaded.insert(textId)
-        await loadExtras(evs.map(\.id), authors: Array(Set(evs.map(\.pubkey))))
+        let now = Int(Date().timeIntervalSince1970)
+        if !force, let t = fetchedAt[textId], now - t < 30 { return }
+        let task = Task { await fetch(textId, now: now) }
+        inflight[textId] = task
+        loading.insert(textId)
+        await task.value
+        if inflight[textId] == task { inflight[textId] = nil; loading.remove(textId) }
+    }
+
+    private func fetch(_ textId: String, now: Int) async {
+        var filter: [String: Any] = ["kinds": [1111], "#t": ["pure-\(textId)"], "limit": 2000]
+        var stamp = now
+        if let t = fetchedAt[textId] {
+            filter["since"] = t - 600                     // 留出手机与中继之间的时钟误差
+            filter["limit"] = 500
+        }
+#if DEBUG
+        else if let s = staleAt { filter["until"] = s; stamp = s }
+#endif
+        let (evs, answered) = await RelayPool.queryReport(filter)
+        for e in evs { add(e) }
+        if answered > 0 { fetchedAt[textId] = max(fetchedAt[textId] ?? 0, stamp) }
+        await loadExtras(ids(of: textId), authors: Array(Set(evs.map(\.pubkey))))
+    }
+
+    /// 讨论页打开期间保持连接：别处新发的评论和回复马上出现（直到调用方的 Task 取消）
+    func watch(_ textId: String) async {
+        let since = Int(Date().timeIntervalSince1970) - 60
+        await RelayPool.subscribe(["kinds": [1111], "#t": ["pure-\(textId)"], "since": since]) { [weak self] e in
+            guard let self, self.add(e) else { return }
+            if self.names[e.pubkey] == nil {
+                Task { await self.loadExtras([e.id], authors: [e.pubkey]) }
+            }
+        }
     }
 
     /// 点赞、撤回、昵称
@@ -105,7 +160,7 @@ final class DiscussionStore {
         guard let ev = try? NostrIdentity.shared.sign(kind: 1111, tags: tags, content: text) else { return false }
         let ok = await RelayPool.publish(ev)
         guard ok > 0 else { return false }
-        byAnchor[a, default: []].append(ev)
+        add(ev)                                           // 订阅可能已经先收到了这条，add 会去重
         await publishProfileIfNeeded()
         return true
     }
@@ -228,6 +283,7 @@ struct DiscussionView: View {
     @AppStorage("nostrSkipWarning") private var skipWarning = false
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     private let limit = 500
 
@@ -301,7 +357,16 @@ struct DiscussionView: View {
             .alert("发布失败", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("好") {}
             } message: { Text(error ?? "") }
-            .task { await store.loadBook(target.textId) }
+            // 打开时先补取上次之后的新评论，再一直连着中继：网页或别的手机发的回复会自己出现。
+            // 回到前台时重新补取并重连（后台期间连接会被系统断开）。
+            .task(id: scenePhase == .active) {
+                guard scenePhase == .active else { return }
+#if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-discussNoRefresh") { return }   // 截图对照：旧行为
+#endif
+                await store.loadBook(target.textId, force: true)
+                await store.watch(target.textId)
+            }
         }
     }
 
@@ -512,6 +577,32 @@ struct IdentitySheet: View {
                 Button("取消", role: .cancel) { importText = "" }
             } message: { Text("导入后，本机原来的身份会被替换。") }
             .alert("无法识别这个私钥", isPresented: $importFailed) { Button("好") {} }
+        }
+    }
+}
+
+// MARK: - 截图用：直接打开某一段的讨论（`-openDiscussion <全文 id> <段号>`）
+
+struct DiscussLaunchView: View {
+    let textId: String
+    let index: Int
+    @State private var target: DiscussionTarget?
+
+    var body: some View {
+        Group {
+            if let target { DiscussionView(target: target) } else { ProgressView() }
+        }
+        .task {
+            var doc = TextStore.readDoc(textId)
+            if doc == nil {
+                await TextStore.shared.download(textId)
+                doc = TextStore.readDoc(textId)
+            }
+            guard let doc else { return }
+            let paras = doc.sections.flatMap(\.paragraphs)
+            guard paras.indices.contains(index) else { return }
+            await DiscussionStore.shared.loadBook(textId)          // 像阅读页那样先取一次（每段的评论数）
+            target = DiscussionTarget(textId: textId, text: paras[index], title: doc.title)
         }
     }
 }

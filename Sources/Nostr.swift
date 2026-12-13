@@ -135,32 +135,39 @@ final class NostrIdentity {
 enum RelayPool {
     /// 向所有中继发同一个查询，收齐（或超时）后去重返回
     static func query(_ filter: [String: Any], timeout: Double = 5) async -> [NostrEvent] {
-        await withTaskGroup(of: [NostrEvent].self) { g in
+        await queryReport(filter, timeout: timeout).events
+    }
+
+    /// 同上，另外报告有几个中继完整答复了（收到 EOSE）；一个都没有时调用方不要当作“已经取过”
+    static func queryReport(_ filter: [String: Any], timeout: Double = 5) async -> (events: [NostrEvent], answered: Int) {
+        await withTaskGroup(of: ([NostrEvent], Bool).self) { g in
             for r in Nostr.relays { g.addTask { await queryOne(r, filter, timeout) } }
-            var seen = Set<String>(), out: [NostrEvent] = []
-            for await batch in g {
+            var seen = Set<String>(), out: [NostrEvent] = [], answered = 0
+            for await (batch, done) in g {
+                if done { answered += 1 }
                 for e in batch where !seen.contains(e.id) && e.idIsValid { seen.insert(e.id); out.append(e) }
             }
-            return out
+            return (out, answered)
         }
     }
 
-    private static func queryOne(_ url: String, _ filter: [String: Any], _ timeout: Double) async -> [NostrEvent] {
-        guard let u = URL(string: url) else { return [] }
+    private static func queryOne(_ url: String, _ filter: [String: Any], _ timeout: Double) async -> ([NostrEvent], Bool) {
+        guard let u = URL(string: url) else { return ([], false) }
         let ws = URLSession.shared.webSocketTask(with: u)
         ws.resume()
         defer { ws.cancel(with: .goingAway, reason: nil) }
         let sub = String(UUID().uuidString.prefix(8))
         guard let req = try? JSONSerialization.data(withJSONObject: ["REQ", sub, filter]),
-              let s = String(data: req, encoding: .utf8) else { return [] }
-        do { try await ws.send(.string(s)) } catch { return [] }
+              let s = String(data: req, encoding: .utf8) else { return ([], false) }
+        do { try await ws.send(.string(s)) } catch { return ([], false) }
         var out: [NostrEvent] = []
+        var done = false
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             guard let msg = await receive(ws, until: deadline) else { break }
             guard case .string(let text) = msg, let data = text.data(using: .utf8),
                   let arr = try? JSONSerialization.jsonObject(with: data) as? [Any], let type = arr.first as? String else { continue }
-            if type == "EOSE" { break }
+            if type == "EOSE" { done = true; break }
             if type == "EVENT", arr.count >= 3, let obj = arr[2] as? [String: Any],
                let ed = try? JSONSerialization.data(withJSONObject: obj),
                let ev = try? JSONDecoder().decode(NostrEvent.self, from: ed) {
@@ -170,7 +177,53 @@ enum RelayPool {
         if let close = try? JSONSerialization.data(withJSONObject: ["CLOSE", sub]), let c = String(data: close, encoding: .utf8) {
             try? await ws.send(.string(c))
         }
-        return out
+        return (out, done)
+    }
+
+    /// 长连接订阅：在调用方的 Task 被取消之前一直连着所有中继，新事件一到就交给 onEvent。
+    /// 某个中继断开（网络切换、App 进后台）会隔几秒自动重连；重连时只要 since 之后的事件。
+    static func subscribe(_ filter: [String: Any], onEvent: @escaping @MainActor (NostrEvent) -> Void) async {
+        await withTaskGroup(of: Void.self) { g in
+            for r in Nostr.relays {
+                g.addTask {
+                    var f = filter
+                    while !Task.isCancelled {
+                        let started = Int(Date().timeIntervalSince1970)
+                        await streamOne(r, f, onEvent: onEvent)
+                        if Task.isCancelled { break }
+                        f["since"] = started - 60            // 断线期间的新评论也补回来
+                        f.removeValue(forKey: "limit")
+                        try? await Task.sleep(for: .seconds(5))
+                    }
+                }
+            }
+        }
+    }
+
+    private static func streamOne(_ url: String, _ filter: [String: Any], onEvent: @escaping @MainActor (NostrEvent) -> Void) async {
+        guard let u = URL(string: url) else { return }
+        let ws = URLSession.shared.webSocketTask(with: u)
+        ws.resume()
+        let sub = String(UUID().uuidString.prefix(8))
+        guard let req = try? JSONSerialization.data(withJSONObject: ["REQ", sub, filter]),
+              let s = String(data: req, encoding: .utf8) else { ws.cancel(); return }
+        await withTaskCancellationHandler {
+            defer { ws.cancel(with: .goingAway, reason: nil) }
+            do { try await ws.send(.string(s)) } catch { return }
+            while !Task.isCancelled {
+                guard let msg = try? await ws.receive() else { return }      // 断开或被取消
+                guard case .string(let text) = msg, let data = text.data(using: .utf8),
+                      let arr = try? JSONSerialization.jsonObject(with: data) as? [Any], let type = arr.first as? String else { continue }
+                if type == "CLOSED" { return }
+                if type == "EVENT", arr.count >= 3, let obj = arr[2] as? [String: Any],
+                   let ed = try? JSONSerialization.data(withJSONObject: obj),
+                   let ev = try? JSONDecoder().decode(NostrEvent.self, from: ed), ev.idIsValid {
+                    await onEvent(ev)
+                }
+            }
+        } onCancel: {
+            ws.cancel(with: .goingAway, reason: nil)
+        }
     }
 
     /// 发布：返回接受这条事件的中继数
