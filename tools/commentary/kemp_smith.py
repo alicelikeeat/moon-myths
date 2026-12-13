@@ -9,6 +9,8 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KS = f"{ROOT}/tools/commentary/kemp-smith-1918.json"
 NAME = "Kemp Smith《纯粹理性批判评注》1918"
+ZH_NAME = "评注要点（AI 解读）"
+ZH_NOTE = "由 AI 概括下方 Kemp Smith 评注摘录的要点，不是 Kemp Smith 原话，以评注原文为准。目前覆盖两版序言、导论和先验感性论。"
 
 JUNK = re.compile(r"^[\s:：;；.,，、页·•'\"“”()\[\]|_\-—~^*]*$")
 
@@ -130,15 +132,27 @@ def align():
     items = {str(i): excerpt(j) for i, (j, s) in pick.items()}
     meta = {"note": "据 Internet Archive commentarytokant00smituoft 扫描本 OCR 整理；按词频相似度与评注顺序自动对应到本段，个别段落可能对应到相邻的讨论。",
             "author": "Norman Kemp Smith（1872–1958），苏格兰哲学家，普林斯顿大学 McCosh 讲座教授，后任爱丁堡大学逻辑与形而上学教授"}
-    out = {"id": "kant-cpr-en", "sources": [{"name": NAME, "items": items, **meta}]}
+    # 中文要点（AI 解读）：同一条摘录覆盖的段落共用一条要点
+    from kemp_smith_zh import ZH
+    first, zh_items = {}, {}
+    for e in sorted(items, key=int):
+        first.setdefault(items[e], int(e))
+    for e, t in items.items():
+        if first[t] in ZH: zh_items[e] = ZH[first[t]]
+    zh_src = {"name": ZH_NAME, "items": zh_items, "note": ZH_NOTE}
+    out = {"id": "kant-cpr-en", "sources": [zh_src, {"name": NAME, "items": items, **meta}]}
     json.dump(out, open(f"{ROOT}/comments/kant-cpr-en.json", "w"), ensure_ascii=False, separators=(",", ":"))
     amap = json.load(open(f"{ROOT}/tools/align/kant-en-de.json"))
-    de_items = {}
-    for e, t in items.items():
-        d = amap[int(e)]
-        if d is not None and str(d) not in de_items: de_items[str(d)] = t
-    json.dump({"id": "kant-cpr-de", "sources": [{"name": NAME, "items": de_items, **meta}]},
+    def to_de(src):
+        res = {}
+        for e, t in src.items():
+            d = amap[int(e)]
+            if d is not None and str(d) not in res: res[str(d)] = t
+        return res
+    de_items = to_de(items)
+    json.dump({"id": "kant-cpr-de", "sources": [dict(zh_src, items=to_de(zh_items)), {"name": NAME, "items": de_items, **meta}]},
               open(f"{ROOT}/comments/kant-cpr-de.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    print(f"中文要点：英译 {len(zh_items)} 段、德文 {len(to_de(zh_items))} 段")
     sims = sorted(s for _, s in pick.values())
     print(f"英译 {len(items)} 段、德文 {len(de_items)} 段有评注；相似度中位数 {sims[len(sims)//2]:.2f}，低于 0.1 的 {sum(s < 0.1 for s in sims)} 段")
     return pick, K, EN

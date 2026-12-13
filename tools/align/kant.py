@@ -194,10 +194,24 @@ def refine(prev,sim,band=60,K=14.0,start=(98,8)):
         i-=a; j-=b
     return out
 
+def footnote_fix(mp, sim):
+    """脚注在两版里插的位置不同：正文配到了脚注、脚注配到了正文时，在附近换成同类的一段。"""
+    fe = lambda e: bool(re.match(r"\s*\[?\s*\**\s*(\[\d+\])?\s*Footnote", EN[e]))
+    fd = lambda d: DE[d].lstrip().startswith("*")
+    out = list(mp)
+    for e, d in enumerate(mp):
+        if d is None or fe(e) == fd(d): continue
+        cands = [k for k in range(max(0, d - 4), min(len(DE), d + 5)) if fd(k) == fe(e)]
+        if not cands: out[e] = None; continue
+        out[e] = max(cands, key=lambda k: (sim([e], [k]), -abs(k - d)))
+    return out
+
 if __name__ == "__main__":
     m = align()
     for _ in range(3):
-        m = refine(m, make_sim(train(m)))
+        sim_ = make_sim(train(m))
+        m = refine(m, sim_)
+    m = footnote_fix(m, sim_)
     json.dump(m, open(f"{ROOT}/tools/align/kant-en-de.json", "w"), separators=(",", ":"))
     # App 下载用的一份（德英对照）
     os.makedirs(f"{ROOT}/align", exist_ok=True)

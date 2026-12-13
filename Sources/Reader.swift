@@ -253,6 +253,15 @@ struct BookReaderView: View {
 // MARK: - 阅读器
 
 struct ReaderView: View {
+    /// DEBUG：截图时把注疏直接展开（-openComments）
+    static var debugOpenComments: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-openComments")
+        #else
+        false
+        #endif
+    }
+
     let textId: String
     var query: String? = nil
     var targets: [String] = []
@@ -344,6 +353,10 @@ private struct ReaderContent: View {
     @State private var animScores: [Int] = []
     @State private var basicAnims = false
     @State private var comments: CommentDoc?
+    #if DEBUG
+    struct DebugPara: Identifiable { let id: Int }
+    @State private var debugCommentPara: DebugPara?
+    #endif
     /// 白话版：段落指纹 → 白话译文与一句话要点
     @State private var plain: [Int: PlainItem] = [:]
     @AppStorage("plainMode") private var plainMode = "both"     // orig 原文 / both 对照 / plain 白话
@@ -448,6 +461,21 @@ private struct ReaderContent: View {
                     try? await Task.sleep(for: .seconds(2.5))
                     withAnimation { if highlight == target { highlight = nil } }
                 }
+                #if DEBUG
+                // 截图用：跳到 -readerQuery 那段之后，再打开结构图，或把这一段的注疏滚进屏幕
+                let dargs = ProcessInfo.processInfo.arguments
+                if doc.id.hasPrefix("kant-cpr"), dargs.contains("-openStructure") {
+                    Task { try? await Task.sleep(for: .seconds(1)); sheet = .structure }
+                }
+                if ReaderView.debugOpenComments {
+                    Task {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        proxy.scrollTo(target, anchor: .bottom)
+                        try? await Task.sleep(for: .seconds(1))
+                        proxy.scrollTo(target, anchor: .bottom)
+                    }
+                }
+                #endif
             }
             .task {
                 guard paras.isEmpty else { return }
@@ -476,8 +504,9 @@ private struct ReaderContent: View {
                 #if DEBUG
                 // 截图用：`-openAntinomy` 打开二律背反对照
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
-                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure") {
-                    Task { try? await Task.sleep(for: .seconds(3.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
+                // 截图用：`-openStructure` 没有 -readerQuery 时直接打开；有的话等跳完再开（见 pendingJump）
+                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure"), query == nil {
+                    sheet = .structure
                 }
                 #endif
                 if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {
@@ -495,6 +524,12 @@ private struct ReaderContent: View {
                 if targs.contains("-openTerms"), termDoc != nil { sheet = .terms }
                 #endif
                 comments = await CommentStore.shared.load(doc.id)
+                #if DEBUG
+                // 截图用：`-commentPreview <段号>` 把那一段的注疏单独展开在一页里
+                if let i = targs.firstIndex(of: "-commentPreview"), targs.indices.contains(i + 1), let n = Int(targs[i + 1]) {
+                    debugCommentPara = DebugPara(id: n)
+                }
+                #endif
                 if let pd = await PlainStore.shared.load(doc.id) {
                     var m: [Int: PlainItem] = [:]
                     for p in paras { if let it = pd.items[Nostr.fingerprint(p.text)] { m[p.id] = it } }
@@ -565,6 +600,29 @@ private struct ReaderContent: View {
         .sheet(item: $playing) { a in
             ParagraphAnimSheet(scene: a.scene, text: a.text, lang: doc.lang, textId: doc.id)
         }
+        #if DEBUG
+        .sheet(item: $debugCommentPara) { d in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if paras.indices.contains(d.id) {
+                            Text(paras[d.id].text.prefix(260) + "…")
+                                .font(.system(size: 15, design: .serif)).foregroundStyle(.secondary)
+                        }
+                        if let c = comments {
+                            let notes = c.sources.compactMap { s in s.items[String(d.id)].map { (s.name, $0) } }
+                            CommentaryBox(notes: notes,
+                                          info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a },
+                                          para: d.id, startOpen: true)
+                        }
+                    }
+                    .padding(20)
+                }
+                .navigationTitle("第 \(d.id) 段的注疏")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        #endif
         .sheet(item: $sheet) { s in
             switch s {
             case .toc: TOCSheet(doc: doc, starts: sectionStart) { jump($0) }
@@ -789,7 +847,8 @@ private struct ReaderContent: View {
                         CommentaryBox(notes: notes, info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a },
                                       gloss: gloss, glossOn: glossOn, para: p.id,
                                       onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: "en") },
-                                      onEudic: { sel in DictPiP.shared.show(sel) })
+                                      onEudic: { sel in DictPiP.shared.show(sel) },
+                                      startOpen: ReaderView.debugOpenComments)
                     }
                 }
                 // 至高与精讲段落保留金色入口；其余段落的动画、讨论、书签收进段尾小标记，点开才出现
