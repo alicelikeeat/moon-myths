@@ -90,6 +90,7 @@ jobs:
             run_shot "glass-lunyu-0-dark" -openScene lunyu-zh 0 -appearance dark
             run_shot "glass-lunyu-0-off" -openScene lunyu-zh 0 -beatGlassAnim NO -appearance light
             run_shot "glass-kant-0" -openScene kant-cpr-en 0 -appearance light
+            sleep 5; xcrun simctl io "$UDID" screenshot "shots/glass-kant-0-late.png"
             exit_early=1
           fi
           if [ "${{ inputs.only }}" = "anim" ]; then

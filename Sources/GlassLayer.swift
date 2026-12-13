@@ -230,12 +230,13 @@ struct LiveCanvas: View {
     /// 不再逐帧生成原生玻璃视图，主线程负担小得多
     private var fast: some View {
         let glass = beatGlass
+        // 玻璃放在画布下面：线条、箭头和字画在玻璃之上，不会被玻璃折射糊掉
         return ZStack(alignment: .topLeading) {
-            fastCanvas(glass: glass != nil)
             if let glass {
                 BeatGlassOverlay(surface: glass, speed: clock?.speed ?? 1)
                     .onDisappear { glass.glassModel.reset() }
             }
+            fastCanvas(glass: glass != nil)
         }
     }
 

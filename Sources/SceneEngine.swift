@@ -361,9 +361,9 @@ final class SceneRuntime: DragSurface, GlassSurface {
                 if !(native && glassIds.contains(id)) { dot(&ctx, x, y, s.r, col) }
                 if !s.label.isEmpty { label(&ctx, s.label, x, y + s.r + 13, Color.primary.opacity(0.85 * s.opacity), size: e.size ?? 12) }
             case "box":
-                if native && glassIds.contains(id) { break }   // 方框和里面的字都由玻璃层画
                 let bw = s.w * W, bh = s.h * H
-                box(&ctx, x - bw / 2, y - bh / 2, bw, bh, col)
+                // 玻璃层在画布下面：方框本体由玻璃画，字仍由画布画在玻璃上面，保持清晰
+                if !(native && glassIds.contains(id)) { box(&ctx, x - bw / 2, y - bh / 2, bw, bh, col) }
                 if !s.label.isEmpty { label(&ctx, s.label, x, y, Color.primary.opacity(s.opacity), size: e.size ?? 13) }
             case "bar":
                 let bw = s.w * W, bh = max(1, s.h * H)

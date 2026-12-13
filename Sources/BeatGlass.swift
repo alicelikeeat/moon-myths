@@ -80,7 +80,6 @@ struct BeatGlassOverlay: View {
                     Color.clear
                     ForEach(items) { item in
                         node(item)
-                            .opacity(item.opacity)
                             .position(x: item.cx, y: item.cy)
                     }
                 }
@@ -102,31 +101,72 @@ struct BeatGlassOverlay: View {
     @ViewBuilder
     private func node(_ n: BeatGlassItem) -> some View {
         let color = animColor(n.color)
+        // 透明度放进颜色里，不对玻璃视图用 .opacity（那样玻璃会被压平）
+        let a = n.opacity
         switch n.shape {
         case .circle:
             Circle()
-                .fill(color.opacity(0.10))
+                .fill(RadialGradient(colors: [color.opacity(0.12 * a), color.opacity(0.42 * a)],
+                                     center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: n.w * 0.55))
                 .frame(width: n.w, height: n.h)
-                .glassEffect(Glass.regular.tint(color.opacity(0.45)), in: .circle)
+                .glassEffect(Glass.regular.tint(color.opacity(0.38 * a)), in: .circle)
+                .overlay { OrbShine(alpha: a) }
+                .background { DropShadow(alpha: a, w: n.w, h: n.h) }
                 .glassEffectID(n.id, in: ns)
                 .glassEffectTransition(.materialize)
         case .rect(let corner):
             RoundedRectangle(cornerRadius: corner)
-                .fill(color.opacity(0.06))
+                .fill(LinearGradient(colors: [Color.white.opacity(0.18 * a), color.opacity(0.22 * a)],
+                                     startPoint: .top, endPoint: .bottom))
                 .frame(width: n.w, height: n.h)
-                .glassEffect(Glass.regular.tint(color.opacity(0.3)), in: .rect(cornerRadius: corner))
+                .glassEffect(Glass.regular.tint(color.opacity(0.3 * a)), in: .rect(cornerRadius: corner))
+                .overlay {
+                    RoundedRectangle(cornerRadius: corner)
+                        .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.85 * a), color.opacity(0.25 * a), Color.white.opacity(0.35 * a)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                }
                 .glassEffectID(n.id, in: ns)
                 .glassEffectTransition(.materialize)
-                .overlay {
-                    if !n.label.isEmpty {
-                        Text(n.label)
-                            .font(.system(size: n.labelSize, weight: .medium, design: .rounded))
-                            .foregroundStyle(Color.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .padding(.horizontal, 4)
-                    }
-                }
         }
+    }
+}
+
+/// 圆形玻璃上的高光：顶部一抹亮光、右上一个小亮点、边缘一圈反光
+private struct OrbShine: View {
+    let alpha: Double
+    var body: some View {
+        GeometryReader { g in
+            let r = min(g.size.width, g.size.height) / 2
+            ZStack {
+                Ellipse()
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.8 * alpha), Color.white.opacity(0)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: r * 1.24, height: r * 0.66)
+                    .position(x: r, y: r * 0.41)
+                Circle()
+                    .fill(Color.white.opacity(0.85 * alpha))
+                    .frame(width: r * 0.24, height: r * 0.24)
+                    .position(x: r * 1.38, y: r * 0.58)
+                Circle()
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.9 * alpha), Color.white.opacity(0.1 * alpha), Color.white.opacity(0.5 * alpha)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(0.8, r * 0.07))
+            }
+            .clipShape(Circle())
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// 落在玻璃下方的柔和投影
+private struct DropShadow: View {
+    let alpha: Double
+    let w: Double
+    let h: Double
+    var body: some View {
+        Ellipse()
+            .fill(RadialGradient(colors: [Color.black.opacity(0.16 * alpha), Color.black.opacity(0)],
+                                 center: .center, startRadius: 0, endRadius: w * 0.45))
+            .frame(width: w * 0.9, height: h * 0.25)
+            .offset(y: h * 0.48)
     }
 }
