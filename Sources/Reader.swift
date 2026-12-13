@@ -376,8 +376,8 @@ private struct ReaderContent: View {
                     if !targets.isEmpty {
                         let broken = targets.map { translator($0) }.first { $0.failed != nil }
                         VStack(alignment: .leading, spacing: 10) {
-                            Label(broken?.failed ?? "\(targets.map { $0 == "zh" ? "中文" : "English" }.joined(separator: "、")) 为 Apple 设备端机器翻译，读到哪里翻译到哪里，仅供参考。",
-                                  systemImage: broken == nil ? "translate" : "exclamationmark.triangle")
+                            Label(broken?.failed ?? translationNote,
+                                  systemImage: broken != nil ? "exclamationmark.triangle" : (targets.allSatisfy { translator($0).credit != nil } ? "book.closed" : "translate"))
                             if let t = broken, t.needsDownload {
                                 Button {
                                     t.retry()
@@ -436,8 +436,18 @@ private struct ReaderContent: View {
             }
             .task {
                 guard paras.isEmpty else { return }
-                for lang in targets { translator(lang).setup(textId: doc.id, sourceLang: doc.lang) }
+                for lang in targets where !AlignedTexts.hasHuman(doc.id, target: lang) {
+                    translator(lang).setup(textId: doc.id, sourceLang: doc.lang)
+                }
                 build()
+                // 有人工译本（如《论语》的理雅各英译）就直接用，不再机器翻译
+                for lang in targets where AlignedTexts.hasHuman(doc.id, target: lang) {
+                    if let h = await AlignedTexts.human(for: doc.id, target: lang) {
+                        translator(lang).useHuman(textId: doc.id, paragraphs: h.paras, credit: h.credit)
+                    } else {
+                        translator(lang).setup(textId: doc.id, sourceLang: doc.lang)
+                    }
+                }
                 Task { await DiscussionStore.shared.loadBook(doc.id) }   // 全球讨论：每段的评论数
                 bookmarks = ReaderPrefs.bookmarks(doc.id)
                 try? await Task.sleep(for: .milliseconds(150))
@@ -753,6 +763,19 @@ private struct ReaderContent: View {
                            if marked { bookmarks.remove(p.id) } else { bookmarks.insert(p.id) }
                            ReaderPrefs.setBookmarks(doc.id, bookmarks)
                        }))
+    }
+
+    /// 译文出处说明：人工译本写明译者，机器翻译提醒仅供参考
+    private var translationNote: String {
+        func name(_ l: String) -> String { l == "zh" ? "中文" : "English" }
+        let human = targets.compactMap { l in translator(l).credit.map { "\(name(l)) 为\($0)" } }
+        let machine = targets.filter { translator($0).credit == nil }
+        var parts: [String] = []
+        if !human.isEmpty { parts.append(human.joined(separator: "；") + "（人工翻译）。") }
+        if !machine.isEmpty {
+            parts.append("\(machine.map(name).joined(separator: "、")) 为 Apple 设备端机器翻译，读到哪里翻译到哪里，仅供参考。")
+        }
+        return parts.joined(separator: " ")
     }
 
     private func build() {

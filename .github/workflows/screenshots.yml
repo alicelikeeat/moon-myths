@@ -82,6 +82,18 @@ jobs:
             run_shot "3d-supreme-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "translate" ]; then
+            for l in en zh de fr; do
+              run_shot "translate-lunyu-0-$l" -openTranslate lunyu-zh 0 -glossTarget $l -appearance light
+              sleep 5; xcrun simctl io "$UDID" screenshot "shots/translate-lunyu-0-$l-late.png"
+            done
+            run_shot "translate-lunyu-60-en" -openTranslate lunyu-zh 60 -glossTarget en -appearance light
+            run_shot "translate-lunyu-en-0-zh" -openTranslate lunyu-en 0 -glossTarget zh -appearance light
+            run_shot "translate-kant-de" -openTranslate kant-cpr-de 3 -glossTarget zh -appearance light
+            run_shot "reader-lunyu-all" -openReader lunyu -readerLang all -appearance light
+            sleep 6; xcrun simctl io "$UDID" screenshot "shots/reader-lunyu-all-late.png"
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "glass" ]; then
             for i in 0 1 60 200; do
               run_shot "glass-lunyu-$i" -openScene lunyu-zh $i -appearance light
