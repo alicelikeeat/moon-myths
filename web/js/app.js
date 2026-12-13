@@ -10,6 +10,8 @@ const REPO = 'https://github.com/alicelikeeat/moon-myths'
 const SOURCE = 'https://alicelikeeat.github.io/moon-myths/altstore.json'
 // 在 Pure 安卓 App 里运行（android/ 下的外壳会在 UA 末尾加 PureApp/Android）
 const inApp = /PureApp\/Android/.test(navigator.userAgent)
+// 安卓版暂停发布：为 false 时安装区不显示 APK 下载（恢复时和 android.yml 的 RELEASE_ANDROID 一起打开）
+const ANDROID_DOWNLOAD = false
 if (inApp) document.documentElement.classList.add('in-app')
 const cache = new Map()
 // 轻提示
@@ -142,18 +144,18 @@ async function landing(main) {
   if (!inApp) {
     main.append(h(`<h2 class="sec" id="download">安装 App</h2>`))
     main.append(h(`<div class="glass download">
-      <div>Pure 有 iPhone 版（iOS 26，Liquid Glass 设计）和安卓版，都免费开源，不在应用商店上架，可以直接下载安装：</div>
+      <div>${ANDROID_DOWNLOAD ? 'Pure 有 iPhone 版（iOS 26，Liquid Glass 设计）和安卓版，都免费开源' : 'Pure 是 iPhone App（iOS 26，Liquid Glass 设计），免费开源'}，不在应用商店上架，可以直接下载安装：</div>
       <div class="ctas">
         <a class="btn gold" href="altstore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 AltStore</a>
         <a class="btn" href="sidestore://source?url=${encodeURIComponent(SOURCE)}">${icon('download', 16)} 添加到 SideStore</a>
         <a class="btn" href="${REPO}/releases/latest">${icon('phone', 16)} 下载 IPA</a>
-        <a class="btn" href="${REPO}/releases/latest">${icon('download', 16)} 下载安卓 APK</a>
+        ${ANDROID_DOWNLOAD ? `<a class="btn" href="${REPO}/releases/latest">${icon('download', 16)} 下载安卓 APK</a>` : ''}
       </div>
       <ol>
         <li>在 iPhone 上装好 <a href="https://altstore.io">AltStore</a> 或 <a href="https://sidestore.io">SideStore</a>（也可用 TrollStore、Sideloadly）。</li>
         <li>点上面的“添加到 AltStore / SideStore”，以后有新版本会自动提示更新。</li>
         <li>或者下载 IPA，用你习惯的工具自签安装。需要 iOS 26。</li>
-        <li>安卓手机：在发布页下载 <code>Pure-vX.Y.apk</code>，打开后按提示允许安装即可。需要 Android 7 以上，全文和动画都在 App 里，离线也能读。</li>
+        ${ANDROID_DOWNLOAD ? `<li>安卓手机：在发布页下载 <code>Pure-vX.Y.apk</code>，打开后按提示允许安装即可。需要 Android 7 以上，全文和动画都在 App 里，离线也能读。</li>` : ''}
       </ol>
       <div class="hint">源地址：<code>${SOURCE}</code></div>
     </div>`))

@@ -682,7 +682,7 @@ private struct ReaderContent: View {
                 if glossOn {
                     GlossParagraph(para: p.id, text: hideOriginal ? (translator(targets.first ?? "zh").text(for: p.id) ?? p.text) : p.text,
                                    docLang: hideOriginal && translator(targets.first ?? "zh").text(for: p.id) != nil ? (targets.first ?? "zh") : doc.lang,
-                                   fontSize: fontSize, engine: gloss)
+                                   fontSize: fontSize, engine: gloss, book: hideOriginal ? nil : doc.id)
                 } else if !hideOriginal && !(plainMode == "plain" && plain[p.id] != nil) {
                     selectable(p.text, p: p, marked: marked, size: fontSize, serif: true, opacity: 0.9, spacing: fontSize * 0.35)
                 }
