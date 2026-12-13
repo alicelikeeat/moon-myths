@@ -115,6 +115,10 @@ struct TranslatePanel: View {
     @State private var config: TranslationSession.Configuration?
     @State private var note: String?
     @State private var copied = false
+    /// 译文出处：人工译本、白话或机器翻译
+    @State private var credit: String?
+    /// 实际送去机器翻译的文字（论语从英译或白话转译，不直接翻文言）
+    @State private var input = ""
 
     private var isWord: Bool { !req.text.contains(" ") && req.text.count <= 24 || (source == .zh && req.text.count <= 4) }
 
@@ -151,6 +155,11 @@ struct TranslatePanel: View {
                             .textSelection(.enabled)
                             .contentTransition(.opacity)
                             .animation(.smooth, value: result)
+                        if let credit, result != nil {
+                            Label(credit, systemImage: credit.contains("机器") ? "translate" : "book.closed")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         if let note { Text(note).font(.caption).foregroundStyle(.orange) }
                     }
                     .padding(16)
@@ -200,7 +209,7 @@ struct TranslatePanel: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .translationTask(config) { session in
-            if let r = try? await session.translate(req.text) { result = r.targetText; note = nil }
+            if let r = try? await session.translate(input.isEmpty ? req.text : input) { result = r.targetText; note = nil }
             else { note = "离线翻译也不可用：请联网，或在系统设置中下载语言包。" }
         }
         .task(id: target) { await run() }
@@ -211,13 +220,28 @@ struct TranslatePanel: View {
     }
 
     private func run() async {
-        result = nil; note = nil; dict = []
+        result = nil; note = nil; dict = []; credit = nil; input = req.text
         let src = engine.detect(req.context ?? req.text, docLang: req.docLang)
         source = src
         if src == .la, isWord { latin = await LatinLexicon.shared.lookup(req.text) }
+        // 《论语》等有人工译本的整段：先用理雅各英译、Pure 白话
+        let refs = isWord ? [] : await AlignedTexts.refs(for: req.text)
+        if let r = refs.first(where: { $0.lang == target.rawValue }) {
+            result = r.text; credit = r.credit
+            return
+        }
         if src == target { result = req.text; return }
+        // 没有这种语言的人工译本：从英译（其次白话）转译，不直接翻文言
+        var from = src
+        if let base = refs.first(where: { $0.lang == "en" }) ?? refs.first(where: { $0.lang == "zh" && $0.credit == "Pure 白话" }),
+           let l = GlossLang(rawValue: base.lang), l != target {
+            input = base.text; from = l
+            credit = "据\(base.credit)转译 · 机器翻译，仅供参考"
+        } else if !refs.isEmpty || src == .zh {
+            credit = "机器翻译，仅供参考"
+        }
         if TranslateMode.current == .online,
-           let r = await OnlineTranslator.shared.translate([req.text], from: src.rawValue, to: target.rawValue)?.first, !r.isEmpty {
+           let r = await OnlineTranslator.shared.translate([input], from: from.rawValue, to: target.rawValue)?.first, !r.isEmpty {
             result = r
             if isWord { dict = await OnlineTranslator.shared.dictionary(req.text, from: src.rawValue, to: target.rawValue) }
             return
@@ -227,6 +251,24 @@ struct TranslatePanel: View {
             note = "在线翻译不可用，显示的是 WORDS 词典的英文释义。"
             return
         }
-        config = TranslationSession.Configuration(source: src.locale, target: target.locale)
+        config = TranslationSession.Configuration(source: from.locale, target: target.locale)
+    }
+}
+
+// MARK: - 截图用：直接打开某一段的翻译面板
+
+struct TranslateLaunchView: View {
+    let textId: String
+    let index: Int
+    @State private var req: TranslateRequest?
+    @State private var engine = GlossEngine()
+
+    var body: some View {
+        Color.clear
+            .sheet(item: $req) { r in TranslatePanel(req: r, engine: engine) }
+            .task {
+                guard let ps = await AlignedTexts.paragraphs(textId), ps.indices.contains(index) else { return }
+                req = TranslateRequest(text: ps[index], docLang: String(textId.split(separator: "-").last ?? "en"))
+            }
     }
 }

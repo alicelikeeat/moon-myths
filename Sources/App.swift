@@ -33,6 +33,13 @@ struct PureApp: App {
         return (b, q)
     }()
 
+    /// 截图用：`-openTranslate <全文 id> <段号>` 直接打开某一段的翻译面板（目标语言用 `-glossTarget`）
+    private let translateLaunch: (String, Int)? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-openTranslate"), i + 2 < args.count, let n = Int(args[i + 2]) else { return nil }
+        return (args[i + 1], n)
+    }()
+
     private let animGrid: (String, Int, Int)? = {
         let args = ProcessInfo.processInfo.arguments
         func value(_ key: String) -> String? {
@@ -65,6 +72,8 @@ struct PureApp: App {
             Group {
                 if ProcessInfo.processInfo.arguments.contains("-formulaDemo") {
                     FormulaDemoView()
+                } else if let t = translateLaunch {
+                    TranslateLaunchView(textId: t.0, index: t.1)
                 } else if let g = animGrid {
                     AnimGridView(textId: g.0, page: g.1, beat: g.2)
                 } else if ProcessInfo.processInfo.arguments.contains("-openTimeline") {

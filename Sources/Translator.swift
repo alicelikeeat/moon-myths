@@ -13,6 +13,8 @@ final class Translator {
     private(set) var failed: String?
     /// 语言包还没下载：显示“下载语言包”按钮，而不是自动反复弹窗
     private(set) var needsDownload = false
+    /// 用的是人工译本时的出处（如“理雅各 James Legge 译”）；机器翻译时为 nil
+    private(set) var credit: String?
     private var textId = ""
     private var source: Locale.Language?
     private var scheduled = false
@@ -32,10 +34,23 @@ final class Translator {
         ["en": "英语", "de": "德语", "fr": "法语", "la": "拉丁语", "zh": "中文"][code] ?? code
     }
 
+    /// 有逐段对齐的人工译本：直接用它，不再机器翻译
+    func useHuman(textId: String, paragraphs: [String], credit: String) {
+        self.textId = textId
+        cache = Dictionary(uniqueKeysWithValues: paragraphs.enumerated().map { ($0.offset, $0.element) })
+        pending = [:]
+        self.credit = credit
+        failed = nil
+        needsDownload = false
+        config = nil
+        online = false
+    }
+
     func setup(textId: String, sourceLang: String) {
         guard self.textId != textId else { return }
         self.textId = textId
         cache = Self.load(textId, target)
+        credit = nil
         failed = nil
         needsDownload = false
         config = nil
