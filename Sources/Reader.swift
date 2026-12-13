@@ -473,7 +473,7 @@ private struct ReaderContent: View {
                 // 截图用：`-openAntinomy` 打开二律背反对照
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure") {
-                    Task { try? await Task.sleep(for: .seconds(2.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
+                    Task { try? await Task.sleep(for: .seconds(3.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
                 }
                 #endif
                 if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {

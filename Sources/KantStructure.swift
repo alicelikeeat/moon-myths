@@ -70,6 +70,8 @@ struct KantStructureView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var furthest: Int { max(ReaderPrefs.furthest(textId), current) }
+    private func part(at i: Int) -> KantPart? { KantStructure.all.first { KantStructure.range($0, textId, total: total).contains(i) } }
+    private var here: KantPart? { part(at: current) }
 
     var body: some View {
         NavigationStack {
@@ -103,14 +105,17 @@ struct KantStructureView: View {
             }
         }
         .task {
-            selected = KantStructure.all.first { KantStructure.range($0, textId, total: total).contains(current) }?.id
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.9, bounce: 0.2)) { appeared = true }
+            selected = here?.id
+            appeared = true
+        }
+        .onChange(of: current) { old, _ in
+            // 打开时阅读位置还在跳：没手动点过别的块，就跟着“你在这里”
+            if selected == nil || selected == part(at: old)?.id { selected = here?.id }
         }
     }
 
     private var summary: some View {
         let pct = Int(Double(min(furthest + 1, total)) / Double(max(total, 1)) * 100)
-        let here = KantStructure.all.first { KantStructure.range($0, textId, total: total).contains(current) }
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(here.map { "你在：\($0.id)" } ?? "还没开始读")
@@ -171,10 +176,9 @@ struct KantStructureView: View {
                         .padding(.vertical, 6)
                         ForEach(Array(col.parts.enumerated()), id: \.element.id) { k, p in
                             block(p, wide: false)
-                                .offset(y: appeared || reduceMotion ? 0 : CGFloat(30 + k * 12))
                                 .opacity(appeared ? 1 : 0)
-                                .animation((reduceMotion ? Animation.easeInOut(duration: 0.2) : .spring(duration: 0.8, bounce: 0.25))
-                                    .delay(reduceMotion ? 0 : Double(i) * 0.08 + Double(k) * 0.05), value: appeared)
+                                .animation(.easeOut(duration: reduceMotion ? 0.2 : 0.45)
+                                    .delay(reduceMotion ? 0 : Double(i) * 0.08 + Double(k) * 0.04), value: appeared)
                         }
                     }
                     .frame(maxWidth: .infinity)
