@@ -114,6 +114,16 @@ jobs:
             run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "dict" ]; then
+            D="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
+            run_shot "dict-lunyu-0-warm" $D -appearance light
+            run_shot "dict-lunyu-0-xi" $D -readerQuery 學而時習之 -glossTap 0 習 -appearance light
+            run_shot "dict-lunyu-0-shuo" $D -glossTap 0 說 -appearance dark
+            run_shot "dict-lunyu-16-beichen" $D -readerQuery 為政以德 -glossTap 16 北辰 -appearance light
+            run_shot "dict-lunyu-0-plain" $D -glossTap 0 之 -appearance light
+            run_shot "dict-ddj" -openReader daodejing -autoDownload -readerLang original -gloss -appearance light
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "anim" ]; then
             for c in 0 1 2; do run_shot "anim-kant-$c" -book kant-cpr -startChapter $c -anim3D NO -appearance light; done
             run_shot "anim-kant-3d" -book kant-cpr -startChapter 0 -anim3D YES -appearance light

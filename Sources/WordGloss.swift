@@ -196,6 +196,14 @@ final class GlossEngine {
     }
     private(set) var results: [String: Gloss] = [:]
     private(set) var notice: String?
+    /// 文言字典：当前点开那一段的集注字义（字 → 条目）和出处
+    private(set) var classical: [String: ClassicalEntry] = [:]
+    private(set) var classicalSource = ""
+
+    func setClassical(_ list: [ClassicalEntry], source: String) {
+        classical = Dictionary(list.map { ($0.c, $0) }, uniquingKeysWith: { a, _ in a })
+        classicalSource = source
+    }
 
     var config: TranslationSession.Configuration?      // 原文语言 → 目标语言
     var enConfig: TranslationSession.Configuration?    // 英文释义 → 目标语言（拉丁文用）
@@ -409,9 +417,13 @@ struct GlossParagraph: View {
     let docLang: String
     let fontSize: CGFloat
     let engine: GlossEngine
+    /// 书的 id：有文言字典的书（如《论语》）按字排开，点字先给集注字义
+    var book: String? = nil
     @State private var tokens: [GlossToken] = []
+    @State private var dict: (list: [ClassicalEntry], source: String) = ([], "")
 
     private var cjk: Bool { docLang == "zh" || docLang == "ja" }
+    private var classical: Bool { docLang == "zh" && book.map(ClassicalDictStore.books.contains) == true }
 
     var body: some View {
         let a = engine.active
@@ -423,12 +435,29 @@ struct GlossParagraph: View {
                       order: t.id - (tokens.first { $0.sentence == t.sentence }?.id ?? t.id))
             }
         }
-        .task(id: text) { tokens = glossTokens(text) }
+        .task(id: text) {
+            guard classical, let book else { tokens = glossTokens(text); return }
+            tokens = classicalTokens(text, words: [])
+            dict = await ClassicalDictStore.shared.entries(book: book, text: text)
+            if dict.list.contains(where: { $0.c.count > 1 }) { tokens = classicalTokens(text, words: dict.list.map(\.c)) }
+            #if DEBUG
+            // 截图用：`-glossTap <段号> <字>` 打开后自动点这一段里的这个字
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-glossTap"), args.indices.contains(i + 2), Int(args[i + 1]) == para,
+               let t = tokens.first(where: { $0.word == args[i + 2] }) {
+                try? await Task.sleep(for: .seconds(2))
+                engine.setClassical(dict.list, source: dict.source)
+                engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang)
+            }
+            #endif
+        }
     }
 
     @ViewBuilder
     private func token(_ t: GlossToken, inSentence: Bool, tapped: Bool, order: Int) -> some View {
         let g = inSentence ? engine.gloss(t.word, engine.activeLang) : nil
+        // 这一章集注解释过的字：句中小字给集注的解释，不给机器翻译
+        let cg = inSentence ? engine.classical[t.word]?.meaning : nil
         VStack(alignment: .leading, spacing: 1) {
             Text(t.text)
                 .font(.system(size: fontSize, design: .serif))
@@ -442,9 +471,11 @@ struct GlossParagraph: View {
                         .scaleEffect(x: inSentence ? 1 : 0.2, anchor: .leading)
                 }
             if inSentence {
-                Text(g?.text ?? "·")
-                    .font(.system(size: max(10, fontSize * 0.56)))
-                    .foregroundStyle(tapped ? Moon.gold : Color.secondary)
+                // 文言按字切时，中文目标语给的就是原字本身，不重复显示
+                let echo = classical && g?.text == t.word
+                Text(cg ?? (echo ? "·" : g?.text ?? "·"))
+                    .font(.system(size: max(10, fontSize * 0.56), design: cg == nil ? .default : .serif))
+                    .foregroundStyle(tapped || cg != nil ? Moon.gold : Color.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: max(56, fontSize * 6), alignment: .leading)
                     .contentTransition(.opacity)
@@ -457,7 +488,10 @@ struct GlossParagraph: View {
             }
         }
         .contentShape(.rect)
-        .onTapGesture { engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang) }
+        .onTapGesture {
+            engine.setClassical(dict.list, source: dict.source)
+            engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang)
+        }
         .onLongPressGesture(minimumDuration: 0.45) {
             let sentence = tokens.filter { $0.sentence == t.sentence }.map(\.text).joined(separator: cjk ? "" : " ")
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -479,11 +513,25 @@ struct GlossCard: View {
                         Text(w).font(.system(size: 17, weight: .semibold, design: .serif))
                         Text("\(engine.activeLang.name) → \(engine.target.name)").font(.caption2).foregroundStyle(.secondary)
                     }
-                    Text(g?.text ?? "翻译中…")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Moon.gold)
-                        .contentTransition(.opacity)
-                        .animation(.smooth, value: g?.text)
+                    if let c = engine.classical[w] {
+                        // 文言字典：这一章的集注字义在前，机器翻译退到下面一行小字
+                        Text(c.g)
+                            .font(.system(size: 20, weight: .semibold, design: .serif))
+                            .foregroundStyle(Moon.gold)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Label(engine.classicalSource + " · 本章", systemImage: "book.closed")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        if let t = g?.text, t != w {
+                            Text("机器翻译：\(t)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(g?.text ?? "翻译中…")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Moon.gold)
+                            .contentTransition(.opacity)
+                            .animation(.smooth, value: g?.text)
+                    }
                     if let gr = g?.grammar { Text(gr).font(.caption).foregroundStyle(.secondary) }
                     if let n = engine.notice { Text(n).font(.caption2).foregroundStyle(.orange) }
                 }
