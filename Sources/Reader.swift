@@ -353,6 +353,10 @@ private struct ReaderContent: View {
     @State private var animScores: [Int] = []
     @State private var basicAnims = false
     @State private var comments: CommentDoc?
+    #if DEBUG
+    struct DebugPara: Identifiable { let id: Int }
+    @State private var debugCommentPara: DebugPara?
+    #endif
     /// 白话版：段落指纹 → 白话译文与一句话要点
     @State private var plain: [Int: PlainItem] = [:]
     @AppStorage("plainMode") private var plainMode = "both"     // orig 原文 / both 对照 / plain 白话
@@ -520,6 +524,12 @@ private struct ReaderContent: View {
                 if targs.contains("-openTerms"), termDoc != nil { sheet = .terms }
                 #endif
                 comments = await CommentStore.shared.load(doc.id)
+                #if DEBUG
+                // 截图用：`-commentPreview <段号>` 把那一段的注疏单独展开在一页里
+                if let i = targs.firstIndex(of: "-commentPreview"), targs.indices.contains(i + 1), let n = Int(targs[i + 1]) {
+                    debugCommentPara = DebugPara(id: n)
+                }
+                #endif
                 if let pd = await PlainStore.shared.load(doc.id) {
                     var m: [Int: PlainItem] = [:]
                     for p in paras { if let it = pd.items[Nostr.fingerprint(p.text)] { m[p.id] = it } }
@@ -590,6 +600,29 @@ private struct ReaderContent: View {
         .sheet(item: $playing) { a in
             ParagraphAnimSheet(scene: a.scene, text: a.text, lang: doc.lang, textId: doc.id)
         }
+        #if DEBUG
+        .sheet(item: $debugCommentPara) { d in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if paras.indices.contains(d.id) {
+                            Text(paras[d.id].text.prefix(260) + "…")
+                                .font(.system(size: 15, design: .serif)).foregroundStyle(.secondary)
+                        }
+                        if let c = comments {
+                            let notes = c.sources.compactMap { s in s.items[String(d.id)].map { (s.name, $0) } }
+                            CommentaryBox(notes: notes,
+                                          info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a },
+                                          para: d.id, startOpen: true)
+                        }
+                    }
+                    .padding(20)
+                }
+                .navigationTitle("第 \(d.id) 段的注疏")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        #endif
         .sheet(item: $sheet) { s in
             switch s {
             case .toc: TOCSheet(doc: doc, starts: sectionStart) { jump($0) }

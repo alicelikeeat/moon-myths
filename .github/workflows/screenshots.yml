@@ -141,6 +141,15 @@ jobs:
             late "antinomy-4-done-dark"
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
+          if [ "${{ inputs.only }}" = "kszh-preview" ]; then
+            R="-openReader kant-cpr -autoDownload -dataRef kant-commentary-zh"
+            run_shot "kszh-p1-en-copernicus" $R -readerLang english -commentPreview 108 -appearance light
+            late "kszh-p1-en-copernicus" 6
+            run_shot "kszh-p2-de-dark" $R -readerLang original -commentPreview 19 -appearance dark
+            late "kszh-p2-de-dark" 6
+            run_shot "kszh-p3-en-space" $R -readerLang english -commentPreview 178 -appearance light
+            late "kszh-p3-en-space" 6
+          fi
           if [ "${{ inputs.only }}" = "kant-fix" ]; then
             R="-openReader kant-cpr -autoDownload -readerQueryAny -alignRef kant-commentary-zh -dataRef kant-commentary-zh"
             run_shot "structure-1-new" $R -openStructure -readerLang english -appearance light
