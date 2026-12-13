@@ -69,6 +69,8 @@ jobs:
             for st in tree pyramid table heaven temple; do run_shot "home3d-$st" -homeStyle $st -home3D YES -appearance light; done
             run_shot "home3d-table-focus" -homeStyle table -home3D YES -stageSelect russell -appearance light; run_shot "home3d-tree-en" -homeStyle tree -home3D YES -nameLang en -appearance light; run_shot "home-tree-fr" -homeStyle tree -nameLang fr -appearance light; sleep 3; xcrun simctl io "$UDID" screenshot shots/home3d-table-focus-late.png
             run_shot "home-fame-sheet" -homeStyle tree -fameSheet kongzi -appearance light
+            run_shot "home-pyramid-card" -homeStyle pyramid -pyramidFocus kant -appearance light
+            run_shot "home-pyramid-card-dark" -homeStyle pyramid -pyramidFocus kongzi -appearance dark
             run_shot "home3d-pyramid-layer" -homeStyle pyramid -home3D YES -stageGroup 4 -appearance light; sleep 5; xcrun simctl io "$UDID" screenshot shots/home3d-pyramid-layer-late.png
             run_shot "home3d-pyramid-focus-dark" -homeStyle pyramid -home3D YES -stageSelect kongzi -appearance dark
             run_shot "home3d-heaven-ring" -homeStyle heaven -home3D YES -stageGroup 2 -appearance light; sleep 5; xcrun simctl io "$UDID" screenshot shots/home3d-heaven-ring-late.png
