@@ -95,6 +95,14 @@ struct HomeView: View {
     @AppStorage("lastBook") private var lastBook = ""
     @AppStorage("lastText") private var lastText = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var contentID: String {
+        let mode = home3D ? "3d" : ""
+        let blind = blindMode ? "b\(ratingsRev)" : ""
+        return style + mode + nameLang + blind
+    }
+    private var switchTransition: AnyTransition {
+        reduceMotion ? AnyTransition.opacity : AnyTransition(BlurReplaceTransition(configuration: .upUp))
+    }
     private var has3D: Bool { ["tree", "pyramid", "table", "heaven", "temple"].contains(style) }
     private let styles: [(String, String, String)] = [
         ("tree", "世界树", "tree"), ("pyramid", "金字塔", "triangle"), ("table", "圆桌", "circle.circle"),
@@ -151,9 +159,9 @@ struct HomeView: View {
                     default: if home3D { WorldTree3DView() } else { WorldTreeView() }
                     }
                 }
-                .id(style + (home3D ? "3d" : "") + nameLang + (blindMode ? "b\(ratingsRev)" : ""))
+                .id(contentID)
                 // 切换视图：旧视图模糊着退下、新视图从模糊里清晰出来（原来是硬切淡入）
-                .transition(reduceMotion ? .opacity : .blurReplace(.upUp))
+                .transition(switchTransition)
             }
             .navigationDestination(item: $resume) { r in
                 if let b = findBook(r.book) {
