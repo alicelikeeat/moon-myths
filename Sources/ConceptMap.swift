@@ -2,15 +2,17 @@ import SwiftUI
 
 // MARK: - 概念星图
 // 《论语》18 个核心概念排成一张固定的星图（仁居中，内圈德目，外圈人、学与政）。
-// 每读一章，这章涉及的概念变成金色玻璃并连线，相邻的会融在一起；读过的章留下的概念和连线保留下来，
-// 读得越多，星图越完整。数据由 tools/concepts/build.py 生成，放在仓库 concepts/<文本id>.json，按需下载。
+// 《纯粹理性批判》20 个概念按全书结构排：感性 | 知性 | 理性三列，顶上“先天综合”，底下现象与物自体的边界。
+// 每读一章（一段），涉及的概念变成金色玻璃并连线，相邻的会融在一起；读过的留下的概念和连线保留下来，
+// 读得越多，星图越完整。数据由 tools/concepts/build.py、kant.py 生成，放在仓库 concepts/<文本id>.json，按需下载。
 
 struct ConceptNode: Codable, Hashable, Identifiable {
     let id: String
     let note: String
     let x: Double
     let y: Double
-    let n: Int          // 全书出现的章数
+    let n: Int          // 全书出现的章（段）数
+    var term: String?   // 这个版本里的原词，如“Ding an sich”；《论语》没有
 }
 
 struct ConceptDoc: Codable {
@@ -18,6 +20,9 @@ struct ConceptDoc: Codable {
     let concepts: [ConceptNode]
     let edges: [[ConceptEdgeValue]]
     let items: [String: [String]]
+    var unit: String?   // “章”或“段”，缺省是章
+
+    var unitName: String { unit ?? "章" }
 }
 
 /// edges 里是 ["仁", "知", 16]：两个字符串加一个数
@@ -42,7 +47,7 @@ enum ConceptEdgeValue: Codable, Hashable {
 @MainActor
 final class ConceptStore {
     static let shared = ConceptStore()
-    static let books = ["lunyu-zh"]
+    static let books = ["lunyu-zh", "kant-cpr-de", "kant-cpr-en"]
     private var docs: [String: ConceptDoc] = [:]
     private var fetched: Set<String> = []
     private let dir: URL = {
@@ -85,11 +90,14 @@ final class ConceptStore {
         return await Task.detached { await Mirror.shared.fetch(path) }.value
     }
 
-    /// 这一段属于哪本有星图的书，以及这段涉及的概念
-    func lookup(text: String) async -> (doc: ConceptDoc, here: [String], fp: String)? {
-        guard text.unicodeScalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+    /// 这一段属于哪本有星图的书，以及这段涉及的概念。
+    /// 知道全文 id 时只查那一本；不知道时按语言查（不会为别的书下载数据）。
+    func lookup(text: String, textId: String? = nil, lang: String) async -> (doc: ConceptDoc, here: [String], fp: String)? {
+        let candidates = textId.map { id in Self.books.filter { $0 == id } }
+            ?? Self.books.filter { $0.hasSuffix("-" + lang) }
+        guard !candidates.isEmpty else { return nil }
         let fp = Nostr.fingerprint(text)
-        for id in Self.books {
+        for id in candidates {
             if let d = await load(id), let tags = d.items[fp], !tags.isEmpty { return (d, tags, fp) }
         }
         return nil
@@ -153,7 +161,9 @@ struct ConceptMapCard: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Moon.gold)
                 Spacer()
-                Text("这一章：" + here.joined(separator: " · "))
+                Text("这一\(doc.unitName)：" + here.joined(separator: " · "))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
                     .font(.system(size: 13, design: .serif))
                     .foregroundStyle(.secondary)
             }
@@ -175,7 +185,7 @@ struct ConceptMapCard: View {
             seen = ConceptStore.shared.seen
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("概念星图。这一章涉及：" + here.joined(separator: "、") + "。已读过 \(seen.count) 章。")
+        .accessibilityLabel("概念星图。这一\(doc.unitName)涉及：" + here.joined(separator: "、") + "。已读过 \(seen.filter { doc.items[$0] != nil }.count) \(doc.unitName)。")
         .accessibilityIdentifier("anim.conceptMap")
     }
 
@@ -266,9 +276,9 @@ struct ConceptMapCard: View {
     private func caption(_ h: (count: [String: Int], pairs: Set<String>)) -> some View {
         Group {
             if let s = selected, let c = doc.concepts.first(where: { $0.id == s }) {
-                Text("\(c.id)：\(c.note)。全书 \(c.n) 章讲到，你读过其中 \(h.count[c.id] ?? 0) 章。")
+                Text("\(c.id)\(c.term.map { "（\($0)）" } ?? "")：\(c.note)。全书 \(c.n) \(doc.unitName)讲到，你读过其中 \(h.count[c.id] ?? 0) \(doc.unitName)。")
             } else {
-                Text("已点亮 \(doc.concepts.filter { h.count[$0.id] != nil || hereSet.contains($0.id) }.count) / \(doc.concepts.count) 个概念 · 读过 \(seen.filter { doc.items[$0] != nil }.count) 章。点一个字看它在全书的分量。")
+                Text("已点亮 \(doc.concepts.filter { h.count[$0.id] != nil || hereSet.contains($0.id) }.count) / \(doc.concepts.count) 个概念 · 读过 \(seen.filter { doc.items[$0] != nil }.count) \(doc.unitName)。点一个概念看它在全书的分量。")
             }
         }
         .font(.caption)
