@@ -18,7 +18,8 @@ DROP = set("""
 359:然 362:九 363:霸 363:被髮 363:莫之 365:仲叔 374:自 378:微生 385:磬 391:孔子 424:受 428:君
 433:顓臾 433:周任 443:求其 443:達其 447:其 451:豈徒 464:朱 464:利口 470:惡徼 473:微 478:之
 479:而 479:知 508:謂 16:居其 16:所 9:其諸 9:人 7:無 7:勿 7:重 55:科 25:觀 25:察 119:忠信 123:使
-110:令尹
+110:令尹 150:述 191:容貌 191:正顏 220:無 313:先事 359:公叔 371:與之 381:夫子 428:後 438:君子 447:遇諸
+479:丈人
 """.split())
 
 def fingerprint(t):
@@ -40,7 +41,7 @@ def extract(text, com):
             if (head[k-1] if k else " ") in BOUND:
                 for L in (2, 1):
                     X = head[k:k+L]
-                    if len(X) < L or X not in src: continue
+                    if len(X) < L or X not in text: continue   # 不跨标点
                     rest = head[k+L:]
                     m = re.match(r"(者)?(之為言|猶)?([^也○]{1,8}?)也", rest)
                     if m and not (set(m.group(3)) & BAD):
