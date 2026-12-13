@@ -39,47 +39,82 @@ struct FamePlate: View {
 }
 
 // MARK: - 金字塔
+//
+// 所有石块在同一个 GlassEffectContainer 里：系统一次取样整座塔，按下的石块（可交互玻璃）会和邻石短暂相融。
+// 点一块石头，塔从这一层裂开，这块玻璃变形成一张名片；再点一次或点名片的关闭收回原位。
 
 struct PyramidView: View {
     @State private var detail: Thinker?
+    @State private var focus: Thinker?
     @State private var shown = false
+    @State private var apexLit = false
+    @Namespace private var glassNS
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let rowSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 7]
+    private let cardHeight = 176.0
 
     var body: some View {
         let rows = makeRows()
-        ScrollView {
-            VStack(spacing: 0) {
-                HomeTitle(title: "金字塔", subtitle: "按总分分层：塔尖是得分最高者，越往下越宽").padding(.bottom, 18)
-                GeometryReader { g in
-                    let W = g.size.width
-                    ZStack(alignment: .top) {
-                        PyramidBackdrop().frame(width: W, height: pyramidHeight(rows))
-                        VStack(spacing: 6) {
-                            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                                let rowW = min(W - 16, 80 + Double(i) * (W - 96) / Double(rowSizes.count - 1))
-                                HStack(spacing: 4) {
-                                    ForEach(row) { t in stone(t, width: (rowW - Double(row.count - 1) * 4) / Double(row.count), level: i) }
+        let openRow = focus.flatMap { f in rows.firstIndex { $0.contains { $0.id == f.id } } }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    HomeTitle(title: "金字塔", subtitle: "按总分分层：塔尖是得分最高者，越往下越宽；点一块石头展开").padding(.bottom, 18)
+                    GeometryReader { g in
+                        let W = g.size.width
+                        ZStack(alignment: .top) {
+                            PyramidBackdrop(apexLit: apexLit).frame(width: W, height: pyramidHeight(rows, open: openRow != nil))
+                            GlassEffectContainer(spacing: 3) {
+                                VStack(spacing: 6) {
+                                    ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                                        let rowW = min(W - 16, 80 + Double(i) * (W - 96) / Double(rowSizes.count - 1))
+                                        HStack(spacing: 4) {
+                                            ForEach(row) { t in stone(t, width: (rowW - Double(row.count - 1) * 4) / Double(row.count), level: i) }
+                                        }
+                                        .frame(width: rowW)
+                                        .opacity(shown ? 1 : 0)
+                                        .offset(y: shown || reduceMotion ? 0 : 30)
+                                        .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.6, bounce: 0.25).delay(Double(rows.count - i) * 0.06), value: shown)
+                                        if openRow == i, let f = focus {
+                                            card(f, width: min(W - 32, 360)).id("pyramid.card")
+                                        }
+                                    }
                                 }
-                                .frame(width: rowW)
-                                .opacity(shown ? 1 : 0)
-                                .offset(y: shown ? 0 : 30)
-                                .animation(.spring(duration: 0.6, bounce: 0.25).delay(Double(rows.count - i) * 0.06), value: shown)
                             }
+                            .padding(.top, 34)
                         }
-                        .padding(.top, 34)
+                        .frame(width: W)
                     }
-                    .frame(width: W)
+                    .frame(height: pyramidHeight(rows, open: openRow != nil))
+                    legend.padding(.top, 14).padding(.bottom, 40)
                 }
-                .frame(height: pyramidHeight(rows))
-                legend.padding(.top, 14).padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: focus?.id) { _, id in
+                guard id != nil else { return }
+                // 名片展开后让它停在屏幕中间
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo("pyramid.card", anchor: .center) }
+                }
             }
         }
-        .scrollIndicators(.hidden)
-        .onAppear { shown = true }
+        .onAppear {
+            shown = true
+            // 各层落定后，塔尖的光亮起
+            let settle = reduceMotion ? 0.3 : Double(rowSizes.count) * 0.06 + 0.7
+            DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
+                withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 1.2)) { apexLit = true }
+            }
+            // 截图用：-pyramidFocus <人物 id> 入场后展开这个人的名片
+            let a = ProcessInfo.processInfo.arguments
+            if let k = a.firstIndex(of: "-pyramidFocus"), k + 1 < a.count, let t = thinkers.first(where: { $0.id == a[k + 1] }) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + settle + 0.4) { reveal(t) }
+            }
+        }
         .sheet(item: $detail) { FameSheet(thinker: $0) }
     }
 
-    private func pyramidHeight(_ rows: [[Thinker]]) -> Double { 34 + Double(rows.count) * 58 + 70 }
+    private func pyramidHeight(_ rows: [[Thinker]], open: Bool) -> Double { 34 + Double(rows.count) * 58 + 70 + (open ? cardHeight + 12 : 0) }
 
     private func makeRows() -> [[Thinker]] {
         var out: [[Thinker]] = []
@@ -92,15 +127,65 @@ struct PyramidView: View {
         return out
     }
 
+    private func reveal(_ t: Thinker?) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.18)) { focus = t }
+    }
+
+    @ViewBuilder
     private func stone(_ t: Thinker, width: Double, level: Int) -> some View {
         let tier = FameTier(fameTotal(t))
-        return Button { detail = t } label: {
-            FamePlate(thinker: t, compact: width < 46)
-                .frame(width: width, height: 52)
-                .contentShape(.rect)
+        if focus?.id == t.id {
+            // 这块石头已经变成了下面的名片：原位留空
+            Color.clear.frame(width: width, height: 52)
+        } else {
+            Button { reveal(t) } label: {
+                FamePlate(thinker: t, compact: width < 46)
+                    .frame(width: width, height: 52)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .modifier(FameCardStyle(tier: tier, region: t.region, radius: level == 0 ? 14 : 8, glassID: t.id, glassNS: glassNS, interactive: true))
+            .glassEffectTransition(.matchedGeometry)
+            // 塔尖：落定后一圈柔和的金光
+            .background {
+                if level == 0 {
+                    RoundedRectangle(cornerRadius: 18).fill(fameGold.opacity(apexLit ? 0.35 : 0)).blur(radius: 14).padding(-10)
+                }
+            }
+            .accessibilityHint("展开名片")
         }
-        .buttonStyle(.plain)
-        .modifier(FameCardStyle(tier: tier, region: t.region, radius: level == 0 ? 14 : 8))
+    }
+
+    /// 石块变形成的名片：头像、分数环、等级与年代、一句话主张，以及“评分与证据”
+    private func card(_ t: Thinker, width: Double) -> some View {
+        let s = fameTotal(t)
+        let tier = FameTier(s)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                CartoonAvatar(thinker: t, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fullName(t)).font(.system(size: 20, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(tier.name) · \(t.region.title) · \(t.approx ? "约" : "")\(yearText(t.born))–\(yearText(t.died))")
+                        .font(.caption2).foregroundStyle(tier.deep).lineLimit(1).minimumScaleFactor(0.75)
+                }
+                Spacer(minLength: 4)
+                FameRing(score: s, size: 44)
+            }
+            Text(t.thesis).font(.footnote).foregroundStyle(Color.primary.opacity(0.75)).lineLimit(2)
+            HStack {
+                Button("评分与证据") { detail = t }.buttonStyle(.glassProminent)
+                Spacer()
+                Button { reveal(nil) } label: { Label("收回", systemImage: "chevron.up") }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("pyramid.close")
+            }
+        }
+        .foregroundStyle(Color.primary)
+        .padding(16)
+        .frame(width: width, height: cardHeight, alignment: .top)
+        .modifier(FameCardStyle(tier: tier, region: t.region, radius: 24, glassID: t.id, glassNS: glassNS))
+        .glassEffectTransition(.matchedGeometry)
+        .padding(.vertical, 6)
     }
 
     private var legend: some View {
@@ -119,9 +204,16 @@ struct PyramidView: View {
 
 /// 金字塔背后的沙漠：太阳、塔身、沙丘
 private struct PyramidBackdrop: View {
+    var apexLit = false
     var body: some View {
         Canvas { ctx, size in
             let W = size.width, H = size.height
+            // 塔尖的光：各层落定后亮起
+            if apexLit {
+                let tip = CGPoint(x: W / 2, y: 40)
+                ctx.fill(Path(ellipseIn: CGRect(x: tip.x - 120, y: tip.y - 120, width: 240, height: 240)),
+                         with: .radialGradient(Gradient(colors: [Color.white.opacity(0.55), fameGold.opacity(0.18), .clear]), center: tip, startRadius: 0, endRadius: 120))
+            }
             let sun = CGPoint(x: W * 0.82, y: 60)
             ctx.fill(Path(ellipseIn: CGRect(x: sun.x - 90, y: sun.y - 90, width: 180, height: 180)),
                      with: .radialGradient(Gradient(colors: [fameGold.opacity(0.35), fameGold.opacity(0.08), .clear]), center: sun, startRadius: 0, endRadius: 90))
