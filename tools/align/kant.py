@@ -1,6 +1,7 @@
 """《纯粹理性批判》英译（Meiklejohn）与德文原文的段落对齐。
 以 tools/anims/kant.py 里人工定位过的段落对为锚点，锚点之间按段落长度做 Gale–Church 式动态规划。
-输出 tools/align/kant-en-de.json：英文段号 → 德文段号（没有对应时为 null）。"""
+输出 tools/align/kant-en-de.json：英文段号 → 德文段号（没有对应时为 null）；
+同一份也写到 align/kant-cpr.json，App 的德英对照从这里下载。"""
 import json, os, re, math
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -73,4 +74,7 @@ def align():
 if __name__ == "__main__":
     m = align()
     json.dump(m, open(f"{ROOT}/tools/align/kant-en-de.json", "w"), separators=(",", ":"))
+    # App 下载用的一份（德英对照）
+    os.makedirs(f"{ROOT}/align", exist_ok=True)
+    json.dump({"a": "kant-cpr-en", "b": "kant-cpr-de", "map": m}, open(f"{ROOT}/align/kant-cpr.json", "w"), separators=(",", ":"))
     print(f"对齐 {sum(x is not None for x in m)}/{len(EN)} 段")

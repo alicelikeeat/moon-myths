@@ -26,6 +26,7 @@ enum AlignedTexts {
 
     /// 这个版本有没有另一种语言的人工译本（不用下载就能判断）
     static func hasHuman(_ textId: String, target: String) -> Bool {
+        if let m = mapped.first(where: { $0.b.id == textId }), m.a.lang == target { return true }
         guard let g = group(of: textId), let t = g[target] else { return false }
         return t.id != textId
     }
@@ -46,6 +47,10 @@ enum AlignedTexts {
 
     /// 整本书的人工译文（按段号）；段数对不上就不用，退回机器翻译
     static func human(for textId: String, target: String) async -> (paras: [String], credit: String)? {
+        if let m = mapped.first(where: { $0.b.id == textId }), m.a.lang == target {
+            guard let p = await parallel(for: textId) else { return nil }
+            return (p.paras, p.credit)
+        }
         guard let g = group(of: textId), let t = g[target], t.id != textId,
               let src = await paragraphs(textId), let dst = await paragraphs(t.id), src.count == dst.count else { return nil }
         return (dst, t.credit)
@@ -76,6 +81,83 @@ enum AlignedTexts {
             }
         }
         return []
+    }
+
+    // MARK: 段数不同、按段号表对齐的两个版本
+
+    /// 《纯粹理性批判》Meiklejohn 英译（a）↔ 德文原文（b）：英译把一些德文长段拆成了几段，
+    /// 所以不能按段号一一对应，用 tools/align/kant.py 算出的段号表（英文段号 → 德文段号）
+    struct MappedPair {
+        let a: (id: String, lang: String, credit: String)
+        let b: (id: String, lang: String, credit: String)
+        let file: String
+    }
+    static let mapped: [MappedPair] = [
+        MappedPair(a: ("kant-cpr-en", "en", "Meiklejohn 英译（按段自动对齐）"),
+                   b: ("kant-cpr-de", "de", "德文原文（1787 年第二版）"),
+                   file: "align/kant-cpr.json"),
+    ]
+    private struct MapFile: Codable { let a: String; let b: String; let map: [Int?] }
+    private static var maps: [String: [Int?]] = [:]
+
+    static func hasParallel(_ textId: String) -> Bool {
+        mapped.contains { $0.a.id == textId || $0.b.id == textId }
+    }
+
+    private static func map(_ m: MappedPair) async -> [Int?]? {
+        if let c = maps[m.file] { return c }
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("align", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let local = dir.appendingPathComponent((m.file as NSString).lastPathComponent)
+        #if DEBUG
+        // 截图用：`-alignRef <分支>` 从还没合并的分支读段号表
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-alignRef"), args.indices.contains(i + 1),
+           let u = URL(string: "https://raw.githubusercontent.com/alicelikeeat/moon-myths/\(args[i + 1])/\(m.file)"),
+           let (data, _) = try? await URLSession.shared.data(from: u), let f = try? JSONDecoder().decode(MapFile.self, from: data) {
+            maps[m.file] = f.map
+            return f.map
+        }
+        #endif
+        // 先用本机存的；没有才等下载。下载到的新表下次打开生效
+        if let data = try? Data(contentsOf: local), let f = try? JSONDecoder().decode(MapFile.self, from: data) {
+            maps[m.file] = f.map
+            let path = m.file
+            Task.detached {
+                if let res = await Mirror.shared.fetch(path), res.1 == 200,
+                   (try? JSONSerialization.jsonObject(with: res.0)) != nil {
+                    try? res.0.write(to: local, options: .atomic)
+                }
+            }
+            return f.map
+        }
+        if let res = await Mirror.shared.fetch(m.file), res.1 == 200, let f = try? JSONDecoder().decode(MapFile.self, from: res.0) {
+            try? res.0.write(to: local, options: .atomic)
+            maps[m.file] = f.map
+        }
+        return maps[m.file]
+    }
+
+    /// 这一版每段下面要放的另一版文字（没有对应时为空串）。
+    /// 英译里几段对应同一段德文时，德文放在这几段的最后一段下面；德文一段对应几段英译时，英译拼在一起。
+    static func parallel(for textId: String) async -> (paras: [String], lang: String, credit: String)? {
+        guard let m = mapped.first(where: { $0.a.id == textId || $0.b.id == textId }),
+              let table = await map(m),
+              let a = await paragraphs(m.a.id), let b = await paragraphs(m.b.id), table.count == a.count else { return nil }
+        if textId == m.a.id {
+            var out = Array(repeating: "", count: a.count)
+            for (i, j) in table.enumerated() {
+                guard let j, b.indices.contains(j) else { continue }
+                let next = table.dropFirst(i + 1).first { $0 != nil } ?? nil
+                if next != j { out[i] = b[j] }
+            }
+            return (out, m.b.lang, m.b.credit)
+        } else {
+            var groups = Array(repeating: [String](), count: b.count)
+            for (i, j) in table.enumerated() { if let j, b.indices.contains(j) { groups[j].append(a[i]) } }
+            return (groups.map { $0.joined(separator: "\n\n") }, m.a.lang, m.a.credit)
+        }
     }
 
     private static func squeeze(_ s: String) -> String {
