@@ -82,6 +82,16 @@ jobs:
             run_shot "3d-supreme-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "dict" ]; then
+            D="-dictRef lunyu-dict -gloss"
+            run_shot "dict-lunyu-0-xi" -book lunyu -startChapter 0 $D -glossTap 0 習 -appearance light
+            sleep 2; xcrun simctl io "$UDID" screenshot "shots/dict-lunyu-0-xi-late.png"
+            run_shot "dict-lunyu-0-shuo" -book lunyu -startChapter 0 $D -glossTap 0 說 -appearance dark
+            run_shot "dict-lunyu-16-beichen" -book lunyu -startChapter 1 $D -glossTap 16 北辰 -appearance light
+            run_shot "dict-lunyu-0-plain" -book lunyu -startChapter 0 $D -glossTap 0 之 -appearance light
+            run_shot "dict-kant-0" -book kant-cpr -startChapter 0 -gloss -appearance light
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "anim" ]; then
             for c in 0 1 2; do run_shot "anim-kant-$c" -book kant-cpr -startChapter $c -anim3D NO -appearance light; done
             run_shot "anim-kant-3d" -book kant-cpr -startChapter 0 -anim3D YES -appearance light
