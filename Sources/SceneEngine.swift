@@ -532,8 +532,10 @@ struct ParagraphAnimSheet: View {
     @State private var shown: AnimScene
     @State private var busy = false
     @State private var keyGloss: (glosses: [KeyGloss], source: String)?
+    @State private var concepts: (doc: ConceptDoc, here: [String], fp: String)?
     @AppStorage("animLang") private var animLang = "zh"
     @Environment(\.dismiss) private var dismiss
+    private static let scrollBottom = ProcessInfo.processInfo.arguments.contains("-scrollBottom")
 
     init(scene: AnimScene, text: String, lang: String = "en") {
         self.scene = scene
@@ -593,9 +595,16 @@ struct ParagraphAnimSheet: View {
                         .overlay(alignment: .topTrailing) {
                             if shown.supreme { SupremeCrown().padding(6) }
                         }
+                        // 概念星图：这一章的概念点亮、连线，读过的章累积下来
+                        if let c = concepts {
+                            ConceptMapCard(doc: c.doc, here: c.here, fp: c.fp)
+                        }
                     }
                     .padding(20)
                 }
+                // 截图用：`-scrollBottom` 打开时停在最下面（看星图）
+                .defaultScrollAnchor(Self.scrollBottom ? .bottom : nil, for: .initialOffset)
+                .defaultScrollAnchor(Self.scrollBottom ? .bottom : nil, for: .sizeChanges)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -605,7 +614,10 @@ struct ParagraphAnimSheet: View {
             }
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
-        .task { keyGloss = await KeyGlossStore.shared.item(text: text) }
+        .task {
+            keyGloss = await KeyGlossStore.shared.item(text: text)
+            concepts = await ConceptStore.shared.lookup(text: text)
+        }
         .task(id: animLang) {
             let target = AnimLang(rawValue: animLang) ?? .zh
             busy = target != .zh
