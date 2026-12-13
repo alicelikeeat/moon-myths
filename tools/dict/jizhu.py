@@ -70,3 +70,9 @@ def glosses():
         gs = [(c, g) for c, g in extract(p, com.get(str(i), "")) if f"{i}:{c}" not in DROP and len(g.split("，")[-1]) <= 9]
         out.append((i, p, gs))
     return out
+
+
+def baihua():
+    """AI 撰写的白话解释（tools/dict/baihua.json），键是 (字, 集注原文)。"""
+    d = json.load(open(os.path.join(ROOT, "tools", "dict", "baihua.json")))["items"]
+    return {tuple(k.split("|", 1)): v for k, v in d.items()}

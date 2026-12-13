@@ -184,8 +184,9 @@ final class GlossEngine {
     func showCard(_ w: String) {
         cardWord = w
         cardTimer?.cancel()
+        let wait = classical[w]?.bh != nil ? 10.0 : 6.0   // 有白话时多读几秒
         cardTimer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.4)) { self?.cardWord = nil }
         }
@@ -519,7 +520,13 @@ struct GlossCard: View {
                             .font(.system(size: 20, weight: .semibold, design: .serif))
                             .foregroundStyle(Moon.gold)
                             .fixedSize(horizontal: false, vertical: true)
-                        Label(engine.classicalSource + " · 本章", systemImage: "book.closed")
+                        if let bh = c.bh {
+                            Text(bh)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.primary.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Label(engine.classicalSource + " · 本章" + (c.bh != nil ? " · 白话为 AI 解释" : ""), systemImage: "book.closed")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         if let t = g?.text, t != w {

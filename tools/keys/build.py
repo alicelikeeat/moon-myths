@@ -61,6 +61,8 @@ def extract(text, com):
 
 paras = [p for s in json.load(open(os.path.join(ROOT, "texts", "lunyu-zh.json")))["sections"] for p in s["paragraphs"]]
 com = json.load(open(os.path.join(ROOT, "comments", "lunyu-zh.json")))["sources"][0]["items"]
+# AI 撰写的白话（和文言字典共用 tools/dict/baihua.json），单独标注，不混进集注原文
+BH = {tuple(k.split("|", 1)): v for k, v in json.load(open(os.path.join(ROOT, "tools", "dict", "baihua.json")))["items"].items()}
 items, n = {}, 0
 for i, p in enumerate(paras):
     gs = [(c, g) for c, g in extract(p, com.get(str(i), "")) if f"{i}:{c}" not in DROP and len(g.split("，")[-1]) <= 9]
@@ -70,7 +72,7 @@ for i, p in enumerate(paras):
     beats = {}
     for c, g in gs:
         b = min(2, src.find(c) * 3 // max(1, len(src)))
-        beats.setdefault(b, []).append({"c": c, "g": g, "b": b})
+        beats.setdefault(b, []).append({"c": c, "g": g, "b": b, **({"bh": BH[(c, g)]} if (c, g) in BH else {})})
     # 直接训释（“某，某也”）优先于“某之為言某也”这种声训
     pick = lambda es: sorted(sorted(es, key=lambda e: "之為言" in e["g"])[:2], key=lambda e: src.find(e["c"]))
     row = [e for b in sorted(beats) for e in pick(beats[b])]

@@ -131,6 +131,17 @@ jobs:
             run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "baihua" ]; then
+            K="-keysRef gloss-baihua -pausePlayback"
+            run_shot "baihua-keys-0" -openScene lunyu-zh 22 $K -appearance light
+            run_shot "baihua-keys-16-dark" -openScene lunyu-zh 38 $K -appearance dark
+            run_shot "baihua-keys-12" -openScene lunyu-zh 34 $K -appearance light
+            D="-openReader lunyu -autoDownload -readerLang original -dictRef gloss-baihua -gloss"
+            run_shot "baihua-dict-warm" $D -appearance light
+            run_shot "baihua-dict-0-xi" $D -readerQuery 學而時習之 -glossTap 0 習 -appearance light
+            run_shot "baihua-dict-16-beichen" $D -readerQuery 為政以德 -glossTap 16 北辰 -appearance dark
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "dict" ]; then
             D="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
             run_shot "dict-lunyu-0-warm" $D -appearance light

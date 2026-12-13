@@ -8,6 +8,7 @@ import SwiftUI
 struct ClassicalEntry: Codable, Hashable {
     let c: String     // 原文里的字或词
     let g: String     // 集注原文，如“習，鳥數飛也”
+    let bh: String?   // AI 撰写的白话解释（不是集注原文，界面上单独标明）
     /// 去掉开头的字和逗号，只留解释：“鳥數飛也”
     var meaning: String {
         if let r = g.range(of: "，") { return String(g[r.upperBound...]) }
