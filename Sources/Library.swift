@@ -67,17 +67,33 @@ private var appVersion: String {
 
 // MARK: - 首页：人物 → 书籍
 
+/// 首页的四个标签
+enum HomeTab: Hashable { case library, hall, timeline, search }
+
+/// 继续阅读要打开的书和版本
+struct ResumeTarget: Hashable {
+    let book: String
+    let text: String?
+}
+
 struct HomeView: View {
+    @State private var tab: HomeTab = {
+        let a = ProcessInfo.processInfo.arguments
+        if a.contains("-openSearch") { return .search }
+        if a.contains("-hall") { return .hall }
+        return .library
+    }()
     @State private var showSettings = false
     @State private var showMyRatings = false
-    @State private var showSearch = ProcessInfo.processInfo.arguments.contains("-openSearch")
-    @State private var showHall = ProcessInfo.processInfo.arguments.contains("-hall")
     @State private var demoSheet: Thinker?
+    @State private var resume: ResumeTarget?
     @AppStorage("homeStyle") private var style = "tree"
     @AppStorage("home3D") private var home3D = false
     @AppStorage("nameLang") private var nameLang = "zh"
     @AppStorage("blindMode") private var blindMode = false
     @AppStorage("ratingsRev") private var ratingsRev = 0
+    @AppStorage("lastBook") private var lastBook = ""
+    @AppStorage("lastText") private var lastText = ""
     private var has3D: Bool { ["tree", "pyramid", "table", "heaven", "temple"].contains(style) }
     private let styles: [(String, String, String)] = [
         ("tree", "世界树", "tree"), ("pyramid", "金字塔", "triangle"), ("table", "圆桌", "circle.circle"),
@@ -85,6 +101,42 @@ struct HomeView: View {
     ]
 
     var body: some View {
+        // 底部 Liquid Glass 标签栏：书库、至高馆、时间轴，右边单独一枚搜索
+        TabView(selection: $tab) {
+            Tab("书库", systemImage: "books.vertical", value: HomeTab.library) {
+                libraryTab
+            }
+            Tab("至高馆", systemImage: "crown", value: HomeTab.hall) {
+                NavigationStack { SupremeLibraryView() }
+            }
+            Tab("时间轴", systemImage: "timeline.selection", value: HomeTab.timeline) {
+                NavigationStack { HistoryTimelineView() }
+            }
+            Tab(value: HomeTab.search, role: .search) {
+                GlobalSearchView(initial: launchValue("-searchQuery") ?? "", inTab: true)
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory {
+            ContinueReadingBar(bookId: lastBook, textId: lastText) { target in
+                tab = .library
+                resume = target
+            }
+        }
+        .sheet(isPresented: $showSettings) { AppSettings() }
+        .sheet(isPresented: $showMyRatings) { MyRatingsView() }
+        .sheet(item: $demoSheet) { FameSheet(thinker: $0) }
+        .onAppear {
+            // 截图用：-fameSheet <人物 id> 直接打开评分页
+            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-fameSheet"), i + 1 < ProcessInfo.processInfo.arguments.count {
+                let id = ProcessInfo.processInfo.arguments[i + 1]
+                demoSheet = thinkers.first { $0.id == id }
+            }
+        }
+    }
+
+    /// 书库：五种首页视图与书目；顶栏只留“视图”和“设置”
+    private var libraryTab: some View {
         NavigationStack {
             ZStack {
                 Backdrop()
@@ -101,8 +153,10 @@ struct HomeView: View {
                 .id(style + (home3D ? "3d" : "") + nameLang + (blindMode ? "b\(ratingsRev)" : ""))
                 .transition(.opacity)
             }
-            .navigationDestination(isPresented: $showHall) {
-                SupremeLibraryView()
+            .navigationDestination(item: $resume) { r in
+                if let b = findBook(r.book) {
+                    BookReaderView(book: b, initialText: r.text)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -110,22 +164,20 @@ struct HomeView: View {
                         Picker("首页", selection: Binding(get: { style }, set: { v in withAnimation(.smooth(duration: 0.4)) { style = v } })) {
                             ForEach(styles, id: \.0) { s in Label(s.1, systemImage: s.2).tag(s.0) }
                         }
+                        if has3D {
+                            Toggle(isOn: Binding(get: { home3D }, set: { v in withAnimation(.smooth(duration: 0.4)) { home3D = v } })) {
+                                Label("3D 视图", systemImage: "cube")
+                            }
+                            .accessibilityIdentifier("home.3d")
+                        }
                         Section("个人评分") {
                             Toggle(isOn: $blindMode) { Label("未评分模式（自己打分）", systemImage: "eye.slash") }
                             Button { showMyRatings = true } label: { Label("我的评分", systemImage: "star.leadinghalf.filled") }
                         }
                     } label: {
-                        Label("首页样式", systemImage: styles.first { $0.0 == style }?.2 ?? "tree")
+                        Label("视图", systemImage: styles.first { $0.0 == style }?.2 ?? "tree")
                     }
                     .accessibilityIdentifier("home.style")
-                }
-                if has3D {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { withAnimation(.smooth(duration: 0.4)) { home3D.toggle() } } label: {
-                            Text(home3D ? "3D" : "2D").font(.system(size: 13, weight: .bold, design: .rounded))
-                        }
-                        .accessibilityIdentifier("home.3d")
-                    }
                 }
                 if blindMode {
                     // 未评分模式下顶部常驻一枚标记：一眼看出当前是自己打分，点开就是“我的评分”
@@ -137,29 +189,8 @@ struct HomeView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("至高馆", systemImage: "crown") { showHall = true }
-                        .accessibilityIdentifier("home.hall")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("搜索", systemImage: "magnifyingglass") { showSearch = true }
-                        .accessibilityIdentifier("home.search")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
                     Button("设置", systemImage: "gearshape") { showSettings = true }
                         .accessibilityIdentifier("home.settings")
-                }
-            }
-            .sheet(isPresented: $showSettings) { AppSettings() }
-            .fullScreenCover(isPresented: $showSearch) {
-                GlobalSearchView(initial: launchValue("-searchQuery") ?? "")
-            }
-            .sheet(isPresented: $showMyRatings) { MyRatingsView() }
-            .sheet(item: $demoSheet) { FameSheet(thinker: $0) }
-            .onAppear {
-                // 截图用：-fameSheet <人物 id> 直接打开评分页
-                if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-fameSheet"), i + 1 < ProcessInfo.processInfo.arguments.count {
-                    let id = ProcessInfo.processInfo.arguments[i + 1]
-                    demoSheet = thinkers.first { $0.id == id }
                 }
             }
         }
@@ -501,5 +532,46 @@ private struct ThinkerSection: View {
                 }
             }
         }
+    }
+}
+
+
+// MARK: - 继续阅读（标签栏上方的小卡）
+
+/// 标签栏上方的继续阅读卡：显示上次读的书，一点回到上次那一段；还没读过时推荐从《论语》开始
+struct ContinueReadingBar: View {
+    let bookId: String
+    let textId: String
+    let open: (ResumeTarget) -> Void
+
+    var body: some View {
+        let last = bookId.isEmpty ? nil : findBook(bookId)
+        let book = last ?? findBook("lunyu")
+        let label = (fullTexts[bookId] ?? []).first { $0.id == textId }?.label
+        Button {
+            if let b = book {
+                open(ResumeTarget(book: b.id, text: last == nil || textId.isEmpty ? nil : textId))
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: last == nil ? "book" : "book.fill")
+                    .foregroundStyle(Moon.gold)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(book.map { "《\($0.title)》" } ?? "开始阅读")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(last == nil ? "从这里开始读" : (label.map { "\($0) · 接着上次读" } ?? "接着上次读"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "play.fill").font(.caption)
+            }
+            .padding(.horizontal, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.resume")
     }
 }

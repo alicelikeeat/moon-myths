@@ -128,6 +128,8 @@ struct SupremeItem: Identifiable {
 
 struct GlobalSearchView: View {
     var initial: String = ""
+    /// 作为首页的搜索标签：输入框在底部，没有“完成”按钮
+    var inTab = false
     @Environment(\.dismiss) private var dismiss
     @State private var q = ""
     @State private var hits: [TextHit] = []
@@ -162,10 +164,12 @@ struct GlobalSearchView: View {
             }
             .navigationTitle("搜索")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "人物、书名、章节、至高动画、全文")
+            .searchable(text: $q, placement: inTab ? .automatic : .navigationBarDrawer(displayMode: .always), prompt: "人物、书名、章节、至高动画、全文")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成", systemImage: "xmark") { dismiss() }
+                if !inTab {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("完成", systemImage: "xmark") { dismiss() }
+                    }
                 }
             }
             .task {
