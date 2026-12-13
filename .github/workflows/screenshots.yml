@@ -84,8 +84,8 @@ jobs:
           fi
           if [ "${{ inputs.only }}" = "dict" ]; then
             D="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
-            run_shot "dict-lunyu-0-xi" $D -glossTap 0 習 -appearance light
-            sleep 3; xcrun simctl io "$UDID" screenshot "shots/dict-lunyu-0-xi-late.png"
+            run_shot "dict-lunyu-0-warm" $D -appearance light
+            run_shot "dict-lunyu-0-xi" $D -readerQuery 學而時習之 -glossTap 0 習 -appearance light
             run_shot "dict-lunyu-0-shuo" $D -glossTap 0 說 -appearance dark
             run_shot "dict-lunyu-16-beichen" $D -readerQuery 為政以德 -glossTap 16 北辰 -appearance light
             run_shot "dict-lunyu-0-plain" $D -glossTap 0 之 -appearance light
