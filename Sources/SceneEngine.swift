@@ -531,6 +531,7 @@ struct ParagraphAnimSheet: View {
     @State private var eudicMissing = false
     @State private var shown: AnimScene
     @State private var busy = false
+    @State private var keyGloss: (glosses: [KeyGloss], source: String)?
     @AppStorage("animLang") private var animLang = "zh"
     @Environment(\.dismiss) private var dismiss
 
@@ -561,6 +562,11 @@ struct ParagraphAnimSheet: View {
                             }
                         }
                         .playbackControls(clock)
+                        // 字会动：关键字随节拍从原文里浮起，下面是集注字义
+                        if let k = keyGloss {
+                            KeyCharsCard(text: text, glosses: k.glosses, source: k.source,
+                                         clock: clock, durations: runtime.durations)
+                        }
                         if shown.formula != nil || shown.analysis != nil {
                             ParagraphMathPanel(scene: shown, clock: clock, durations: runtime.durations,
                                                onTranslate: { translateReq = TranslateRequest(text: $0, docLang: "zh") },
@@ -599,6 +605,7 @@ struct ParagraphAnimSheet: View {
             }
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
+        .task { keyGloss = await KeyGlossStore.shared.item(text: text) }
         .task(id: animLang) {
             let target = AnimLang(rawValue: animLang) ?? .zh
             busy = target != .zh
@@ -623,17 +630,29 @@ struct SceneLaunchView: View {
     let textId: String
     let index: Int
     @State private var scene: AnimScene?
+    @State private var text = ""
 
     var body: some View {
         Group {
             if let scene {
-                ParagraphAnimSheet(scene: scene, text: scene.anchor, lang: String(textId.split(separator: "-").last ?? "en"))
+                ParagraphAnimSheet(scene: scene, text: text, lang: String(textId.split(separator: "-").last ?? "en"))
             } else {
                 ProgressView()
             }
         }
         .task {
-            if let d = await AnimStore.shared.load(textId), d.scenes.indices.contains(index) { scene = d.scenes[index] }
+            guard let d = await AnimStore.shared.load(textId), d.scenes.indices.contains(index) else { return }
+            let s = d.scenes[index]
+            // 和阅读页一样传整段原文（字义按整段的指纹查）；找不到就退回动画里存的开头
+            var doc = TextStore.readDoc(textId)
+            if doc == nil {
+                await TextStore.shared.download(textId)
+                doc = TextStore.readDoc(textId)
+            }
+            func squash(_ x: String) -> String { x.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) }
+            let needle = squash(s.anchor)
+            text = doc?.sections.flatMap(\.paragraphs).first { squash($0).contains(needle) } ?? s.anchor
+            scene = s
         }
     }
 }
