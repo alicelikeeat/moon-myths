@@ -4,7 +4,7 @@
 
 - **网页版**：<https://alicelikeeat.github.io/moon-myths/>（书库、阅读、至高动画、全球讨论）
 - **iPhone 版**：在 AltStore / SideStore 里添加源 `https://alicelikeeat.github.io/moon-myths/altstore.json`，或到 [Releases](https://github.com/alicelikeeat/moon-myths/releases/latest) 下载 IPA 自签安装（iOS 26）
-- **安卓版**：到 [Releases](https://github.com/alicelikeeat/moon-myths/releases/latest) 下载 `Pure-vX.Y.apk` 直接安装（Android 7 以上），全文和动画都在 App 里，离线可读
+- **安卓版**：暂停发布中。安卓外壳的代码和签名密钥都还在，恢复方法见 `.github/workflows/android.yml` 开头
 - **全球讨论**：基于 [Nostr](https://nostr.com) 公开网络（NIP-22 评论），App 与网页互通，不经过任何自有服务器
 - **许可**：代码以 MIT 许可开源；原典均为公有领域文本
 
@@ -25,6 +25,6 @@
 
 App 代码有改动并推送到 `main` 时，GitHub Actions 自动编译并在 Releases 发布 `Pure-vX.Y-unsigned.ipa`。版本号每次发布自动加 0.1（从 v1.1 开始）；要跳大版本，把 `VERSION` 文件改成例如 `2.0`。需要自行签名后安装（TrollStore、AltStore、Sideloadly 等）。
 
-同一次发布里还会附带安卓版 `Pure-vX.Y.apk`：`android/` 下是一个只装网页版的轻量外壳（WebView），构建时把 `web/` 和 texts / anims / comments / plain 一起打包进去，见 `.github/workflows/android.yml`。改动安卓壳或网页的 PR 也会编译一次 APK，放在那次运行的 Artifacts 里。安卓版的固定签名密钥由 `android-keygen.yml` 生成一次，用 secret `ANDROID_KEYSTORE_PASSWORD` 加密后存成 `android/signing/pure.keystore.enc`，之后的 APK 都用它签名，可以直接覆盖安装。
+安卓版 `Pure-vX.Y.apk` 目前暂停发布（Release 里只有 IPA），恢复时在仓库 Variables 里加 `RELEASE_ANDROID = true`，并把 `web/js/app.js` 的 `ANDROID_DOWNLOAD` 改回 `true`。`android/` 下是一个只装网页版的轻量外壳（WebView），构建时把 `web/` 和 texts / anims / comments / plain 一起打包进去，见 `.github/workflows/android.yml`。改动安卓壳或网页的 PR 也会编译一次 APK，放在那次运行的 Artifacts 里。安卓版的固定签名密钥由 `android-keygen.yml` 生成一次，用 secret `ANDROID_KEYSTORE_PASSWORD` 加密后存成 `android/signing/pure.keystore.enc`，之后的 APK 都用它签名，可以直接覆盖安装。
 
 最低 iOS 26。界面全部使用 Liquid Glass（`glassEffect`、`GlassEffectContainer`、`.glass` 按钮），动画也用玻璃质感绘制；图标为纯白玻璃设计。
