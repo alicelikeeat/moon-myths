@@ -471,7 +471,9 @@ struct GlossParagraph: View {
                         .scaleEffect(x: inSentence ? 1 : 0.2, anchor: .leading)
                 }
             if inSentence {
-                Text(cg ?? g?.text ?? "·")
+                // 文言按字切时，中文目标语给的就是原字本身，不重复显示
+                let echo = classical && g?.text == t.word
+                Text(cg ?? (echo ? "·" : g?.text ?? "·"))
                     .font(.system(size: max(10, fontSize * 0.56), design: cg == nil ? .default : .serif))
                     .foregroundStyle(tapped || cg != nil ? Moon.gold : Color.secondary)
                     .lineLimit(1)
