@@ -146,6 +146,12 @@ enum ReaderPrefs {
     static func setLastPosition(_ id: String, _ p: Int) {
         UserDefaults.standard.set(p, forKey: "lastPos-\(id)")
     }
+    /// 最近读的书与版本，首页“继续阅读”用
+    static func setLastRead(book: String, text: String) {
+        let d = UserDefaults.standard
+        if d.string(forKey: "lastBook") != book { d.set(book, forKey: "lastBook") }
+        if d.string(forKey: "lastText") != text { d.set(text, forKey: "lastText") }
+    }
 }
 
 private func normalize(_ s: String) -> String {
@@ -206,6 +212,10 @@ struct BookReaderView: View {
         }
         .navigationTitle("《\(book.title)》全文")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)      // 阅读时收起首页标签栏，只留阅读页自己的底栏
+        .onChange(of: volume) { _, v in
+            if !v.isEmpty { ReaderPrefs.setLastRead(book: book.id, text: v) }
+        }
         .onAppear {
             if volume.isEmpty {
                 let start = initialText ?? texts.first?.id ?? ""
