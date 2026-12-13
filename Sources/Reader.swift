@@ -354,6 +354,7 @@ private struct ReaderContent: View {
     @AppStorage("termsOn") private var termsOn = true
     @State private var termDoc: TermDoc?
     @State private var termOpen: KantTerm?
+    @State private var plainLabel: String?
     @State private var playing: AnimPlay?
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
@@ -498,6 +499,7 @@ private struct ReaderContent: View {
                     var m: [Int: PlainItem] = [:]
                     for p in paras { if let it = pd.items[Nostr.fingerprint(p.text)] { m[p.id] = it } }
                     plain = m
+                    plainLabel = pd.label
                 }
                 if let ad = await AnimStore.shared.load(doc.id) {
                     var m: [Int: AnimScene] = [:]
@@ -738,7 +740,7 @@ private struct ReaderContent: View {
                     selectable(p.text, p: p, marked: marked, size: fontSize, serif: true, opacity: 0.9, spacing: fontSize * 0.35)
                 }
                 if plainMode != "orig", let pl = plain[p.id] {
-                    PlainBlock(item: pl, fontSize: fontSize, alone: plainMode == "plain")
+                    PlainBlock(item: pl, fontSize: fontSize, alone: plainMode == "plain", label: plainLabel)
                 }
                 ForEach(targets, id: \.self) { lang in
                     let t = translator(lang).text(for: p.id)
