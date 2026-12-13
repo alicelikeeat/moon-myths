@@ -104,7 +104,7 @@ func backOut(_ x: Double) -> Double {
 }
 
 /// 预先算好每一拍的状态，绘制时只做插值
-final class SceneRuntime: DragSurface {
+final class SceneRuntime: DragSurface, GlassSurface {
     /// 用户拖动过的元素：位移（像素）
     private var offsets: [String: CGSize] = [:]
     /// 这一帧可拖动元素的位置
@@ -121,8 +121,19 @@ final class SceneRuntime: DragSurface {
     func drag(_ id: String, by d: CGSize) {
         let o = offsets[id] ?? .zero
         offsets[id] = CGSize(width: o.width + d.width, height: o.height + d.height)
+        if glassActive { glassModel.dragged() }
     }
-    func resetDrag() { offsets.removeAll() }
+    func resetDrag() {
+        offsets.removeAll()
+        if glassActive { glassModel.dragged() }
+    }
+
+    // 原生玻璃层（BeatGlass.swift）
+    var glassActive = false
+    var calmMotion = false
+    let glassModel = BeatGlassModel()
+    /// 交给原生玻璃的元素：不绕转的圆形节点（半径够大）、方框、柱
+    private let glassIds: Set<String>
 
     let scene: AnimScene
     private let order: [String]
@@ -138,6 +149,14 @@ final class SceneRuntime: DragSurface {
         var k: [String: AnimElement] = [:]
         for e in scene.elements { k[e.id] = e }
         kinds = k
+        glassIds = Set(scene.elements.filter { e in
+            guard e.orbit == nil else { return false }
+            switch e.kind {
+            case "node": return (e.r ?? 14) >= 4.5
+            case "box", "bar": return true
+            default: return false
+            }
+        }.map(\.id))
         durations = scene.beats.map { min(9, max(5, $0.dur ?? 6.5)) }
 
         var cur: [String: ElState] = [:]
@@ -182,15 +201,18 @@ final class SceneRuntime: DragSurface {
         guard !scene.beats.isEmpty else { return }
         let W = Double(size.width), H = Double(size.height)
         let (b, p) = beats(t, durations)
+        if glassActive { glassModel.report(beat: b) }
+        let native = glassActive
         let k = smooth(min(1, p / 0.45))
         let from = b == 0 ? initial : states[b - 1]
         let to = states[b]
-        let pulse = Set(scene.beats[b].pulse ?? [])
+        let pulse: Set<String> = calmMotion ? [] : Set(scene.beats[b].pulse ?? [])
         let geo = scene.geo ?? false
         // 至高：镜头推近这一拍的主角（新出现、被强调、被改动的元素），其余元素退到景深里
         let sup = scene.supreme
         let actives = sup ? activeSets[b] : []
-        let zf = sup && !actives.isEmpty ? smooth(min(1, p / 0.5)) * (1 - smooth(max(0, (p - 0.86) / 0.14))) : 0
+        // 节点交给原生玻璃时不推镜头（玻璃层按拍更新，跟不上逐帧的推近）；减弱动态效果时也不推
+        let zf = sup && !actives.isEmpty && !native && !calmMotion ? smooth(min(1, p / 0.5)) * (1 - smooth(max(0, (p - 0.86) / 0.14))) : 0
         let zoom = 1 + 0.10 * zf
         let focus: (Double, Double) = {
             guard sup, !actives.isEmpty else { return (0.5, 0.5) }
@@ -209,7 +231,7 @@ final class SceneRuntime: DragSurface {
             s.opacity = lerp(a.opacity, c.opacity, k)
             s.color = k < 0.5 ? a.color : c.color
             s.label = k < 0.5 && a.opacity > 0 ? a.label : c.label
-            if pulse.contains(id) { s.r *= 1 + 0.09 * sin(t * 3.2) }
+            if pulse.contains(id) && !(native && glassIds.contains(id)) { s.r *= 1 + 0.09 * sin(t * 3.2) }
             if geo { s.x = (gx + s.x * S) / W; s.y = (gy + s.y * S) / H }
             if let o = offsets[id] { s.x += o.width / W; s.y += o.height / H }
             if let e = kinds[id], let o = e.orbit, let a = from[o], let c = to[o] {
@@ -221,7 +243,7 @@ final class SceneRuntime: DragSurface {
             }
             if sup {
                 // 新出现的节点带一点回弹地“弹出来”
-                if a.opacity < 0.05 && c.opacity > 0.9 { s.r *= 0.35 + 0.65 * backOut(k) }
+                if a.opacity < 0.05 && c.opacity > 0.9 && !native && !calmMotion { s.r *= 0.35 + 0.65 * backOut(k) }
                 // 景深：不是主角的元素淡一些
                 if zf > 0, !actives.contains(id), kinds[id]?.kind != "arrow" { s.opacity *= 1 - 0.38 * zf }
                 // 镜头推近
@@ -336,15 +358,16 @@ final class SceneRuntime: DragSurface {
             }
             switch e.kind {
             case "node":
-                dot(&ctx, x, y, s.r, col)
+                if !(native && glassIds.contains(id)) { dot(&ctx, x, y, s.r, col) }
                 if !s.label.isEmpty { label(&ctx, s.label, x, y + s.r + 13, Color.primary.opacity(0.85 * s.opacity), size: e.size ?? 12) }
             case "box":
+                if native && glassIds.contains(id) { break }   // 方框和里面的字都由玻璃层画
                 let bw = s.w * W, bh = s.h * H
                 box(&ctx, x - bw / 2, y - bh / 2, bw, bh, col)
                 if !s.label.isEmpty { label(&ctx, s.label, x, y, Color.primary.opacity(s.opacity), size: e.size ?? 13) }
             case "bar":
                 let bw = s.w * W, bh = max(1, s.h * H)
-                box(&ctx, x - bw / 2, y - bh, bw, bh, col)
+                if !(native && glassIds.contains(id)) { box(&ctx, x - bw / 2, y - bh, bw, bh, col) }
                 if !s.label.isEmpty { label(&ctx, s.label, x, y + 14, Color.primary.opacity(0.8 * s.opacity), size: e.size ?? 11) }
             case "ring":
                 ring(&ctx, x, y, s.r, col, 1.6, dash: (e.dash ?? false) ? [5, 5] : [])
@@ -357,6 +380,44 @@ final class SceneRuntime: DragSurface {
         }
         headline(&ctx, scene.beats[b].headline, size)
         if let c = scene.caption { caption(&ctx, c, size) }
+    }
+
+    func glassMoveDuration(beat b: Int) -> Double {
+        durations.indices.contains(b) ? durations[b] * 0.45 : 1
+    }
+
+    /// 第 b 拍结束时，交给原生玻璃的节点（与画布同一套坐标换算）
+    func glassItems(beat b: Int, size: CGSize) -> [BeatGlassItem] {
+        guard states.indices.contains(b), size.width > 1, size.height > 1 else { return [] }
+        let W = Double(size.width), H = Double(size.height)
+        let st = states[b]
+        let geo = scene.geo ?? false
+        let S = min(W - 40, H - 110), gx = (W - S) / 2, gy = 48 + (H - 110 - S) / 2
+        // 至高：这一拍的主角保持明亮，其余节点退后（代替逐帧的镜头推近）
+        let actives = scene.supreme ? activeSets[b] : []
+        var out: [BeatGlassItem] = []
+        for id in order where glassIds.contains(id) {
+            guard let e = kinds[id], var s = st[id], s.opacity > 0.02 else { continue }
+            if geo { s.x = (gx + s.x * S) / W; s.y = (gy + s.y * S) / H }
+            if let o = offsets[id] { s.x += o.width / W; s.y += o.height / H }
+            var op = min(1, s.opacity)
+            if !actives.isEmpty && !actives.contains(id) { op *= 0.62 }
+            let x = s.x * W, y = s.y * H
+            switch e.kind {
+            case "node":
+                out.append(BeatGlassItem(id: id, shape: .circle, cx: x, cy: y, w: s.r * 2, h: s.r * 2, color: s.color, opacity: op))
+            case "box":
+                let bw = max(1, s.w * W), bh = max(1, s.h * H)
+                out.append(BeatGlassItem(id: id, shape: .rect(corner: min(12, bh / 2)), cx: x, cy: y, w: bw, h: bh,
+                                         color: s.color, opacity: op, label: s.label, labelSize: e.size ?? 13))
+            case "bar":
+                let bw = max(1, s.w * W), bh = max(1, s.h * H)
+                out.append(BeatGlassItem(id: id, shape: .rect(corner: min(12, bh / 2)), cx: x, cy: y - bh / 2, w: bw, h: bh,
+                                         color: s.color, opacity: op))
+            default: break
+            }
+        }
+        return out
     }
 
     private func extent(_ s: ElState, _ kind: String?, _ W: Double, _ H: Double, _ dx: Double, _ dy: Double) -> Double {
@@ -554,6 +615,27 @@ struct ParagraphAnimSheet: View {
     }
 
     private func eudic(_ s: String) { DictPiP.shared.show(s) }
+}
+
+// MARK: - 截图用：直接打开某一段的动画（`-openScene <全文 id> <段号>`）
+
+struct SceneLaunchView: View {
+    let textId: String
+    let index: Int
+    @State private var scene: AnimScene?
+
+    var body: some View {
+        Group {
+            if let scene {
+                ParagraphAnimSheet(scene: scene, text: scene.anchor, lang: String(textId.split(separator: "-").last ?? "en"))
+            } else {
+                ProgressView()
+            }
+        }
+        .task {
+            if let d = await AnimStore.shared.load(textId), d.scenes.indices.contains(index) { scene = d.scenes[index] }
+        }
+    }
 }
 
 // MARK: - 截图用：九宫格预览（`-animGrid <全文 id> -animPage k -animBeat b`）

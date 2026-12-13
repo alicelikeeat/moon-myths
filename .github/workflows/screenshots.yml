@@ -82,6 +82,16 @@ jobs:
             run_shot "3d-supreme-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "glass" ]; then
+            for i in 0 1 60 200; do
+              run_shot "glass-lunyu-$i" -openScene lunyu-zh $i -appearance light
+              sleep 6; xcrun simctl io "$UDID" screenshot "shots/glass-lunyu-$i-late.png"
+            done
+            run_shot "glass-lunyu-0-dark" -openScene lunyu-zh 0 -appearance dark
+            run_shot "glass-lunyu-0-off" -openScene lunyu-zh 0 -beatGlassAnim NO -appearance light
+            run_shot "glass-kant-0" -openScene kant-cpr-en 0 -appearance light
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "anim" ]; then
             for c in 0 1 2; do run_shot "anim-kant-$c" -book kant-cpr -startChapter $c -anim3D NO -appearance light; done
             run_shot "anim-kant-3d" -book kant-cpr -startChapter 0 -anim3D YES -appearance light
