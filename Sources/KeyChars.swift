@@ -9,6 +9,7 @@ struct KeyGloss: Codable, Hashable {
     let c: String     // 原文里的字或词
     let g: String     // 集注原文片段
     let b: Int        // 第几拍
+    let bh: String?   // AI 撰写的白话解释（不是集注原文，界面上单独标明）
 }
 
 struct KeyGlossDoc: Codable {
@@ -157,15 +158,23 @@ struct KeyCharsCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(keys, id: \.self) { k in
-                    Text(k.g)
-                        .font(.system(size: 16, design: .serif))
-                        .foregroundStyle(Color.primary.opacity(0.85))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(k.g)
+                            .font(.system(size: 16, design: .serif))
+                            .foregroundStyle(Color.primary.opacity(0.85))
+                        if let bh = k.bh {
+                            Text(bh)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
-            .frame(minHeight: 46, alignment: .topLeading)
+            .frame(minHeight: glosses.contains { $0.bh != nil } ? 96 : 46, alignment: .topLeading)   // 有白话时留够两条的高度，换拍不跳
             .opacity(lift)
             .offset(y: moveChars && !reduceMotion ? (1 - lift) * 8 : 0)
-            Label(source, systemImage: "book.closed")
+            Label(glosses.contains { $0.bh != nil } ? source + " · 白话为 AI 解释" : source, systemImage: "book.closed")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -173,7 +182,7 @@ struct KeyCharsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("字义：" + keys.map(\.g).joined(separator: "；"))
+        .accessibilityLabel("字义：" + keys.map { k in k.bh.map { k.g + "。白话（AI 解释）：" + $0 } ?? k.g }.joined(separator: "；"))
         .accessibilityIdentifier("anim.keyChars")
     }
 
