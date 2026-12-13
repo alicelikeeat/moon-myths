@@ -233,6 +233,8 @@ struct HomeStage3D: View {
     /// 信息条里列出影响关系（圆桌）
     var relations = false
     var hint = "点人物聚焦 · 拖动环绕 · 双指拉近"
+    /// 平时常驻名字的人数（排名靠前的几位）；人物挤得近的场景少放一些，免得名字叠在一起
+    var restLabels = 24
     var hooks = StageHooks()
     let build: (Entity, Stage3DRefs) -> Void
     var animate: ((Stage3DRefs, Double) -> Void)? = nil
@@ -596,7 +598,7 @@ struct HomeStage3D: View {
 
     /// 名字显示规则：排名前 24 位常驻；选中的人与他直接相关的人、场景展开的那一组（塔层、天环）临时显示
     private func updateLabels() {
-        let top = Set(rankedThinkers.prefix(24).map(\.id))
+        let top = Set(rankedThinkers.prefix(restLabels).map(\.id))
         var show = top.union(refs.reveal)
         if let id = selected {
             show.insert(id)

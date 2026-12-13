@@ -15,7 +15,7 @@ struct Pyramid3DView: View {
         let n = pyramidRows.count
         let entranceEnd = Double(n) * 0.09 + 1.2
         HomeStage3D(title: "金字塔", subtitle: "按总分分层：越高越少，塔尖是得分最高者", eye: [0, 1.0, 2.7], target: [0, 0.12, 0],
-                    entrance: entranceEnd, hint: "点某一层展开 · 点人物聚焦 · 拖动环绕",
+                    entrance: entranceEnd, hint: "点某一层展开 · 点人物聚焦 · 拖动环绕", restLabels: 6,
                     hooks: StageHooks(
                         groupHit: { refs, pt, project in
                             var best: (Int, CGFloat)?
