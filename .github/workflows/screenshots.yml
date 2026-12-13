@@ -138,6 +138,12 @@ jobs:
             run_shot "antinomy-4-done-dark" $A -readerLang original -antinomy 3 -antinomyDone -appearance dark
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
+          if [ "${{ inputs.only }}" = "plain" ]; then
+            G="-openReader kant-cpr -autoDownload -readerQueryAny -dataRef kant-plain"
+            run_shot "plain-1-en-copernicus" $G -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
+            run_shot "plain-2-de-dark" $G -readerLang original -readerQuery "Daß alle unsere Erkenntnis mit der Erfahrung" -appearance dark
+            run_shot "plain-3-en-space" $G -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
+          fi
           if [ "${{ inputs.only }}" = "terms" ]; then
             M="-openReader kant-cpr -autoDownload -readerQueryAny -dataRef kant-terms"
             run_shot "terms-1-en" $M -readerLang english -readerQuery "In whatsoever mode, or by whatsoever means" -appearance light

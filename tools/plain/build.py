@@ -28,3 +28,24 @@ for prefix, (tid, note) in BOOKS.items():
     out = {"textId": tid, "title": "白话", "note": note, "count": len(items), "total": len(paras), "items": items}
     json.dump(out, open(os.path.join(ROOT, "plain", f"{tid}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"{tid}: {len(items)} / {len(paras)}")
+
+# —— 《纯粹理性批判》白话导读（AI 解读）：按英译段号写，德文按对齐表换算 ——
+spec = importlib.util.spec_from_file_location("kant_guide", os.path.join(ROOT, "tools", "plain", "kant_guide.py"))
+kg = importlib.util.module_from_spec(spec); spec.loader.exec_module(kg)
+amap = json.load(open(os.path.join(ROOT, "tools", "align", "kant-en-de.json")))
+note = "Pure 白话导读（AI 解读）：每段一小段讲解和一句话要点，不是译文，以原文为准。目前覆盖两版序言、导论和先验感性论。"
+for lang in ("en", "de"):
+    tid = f"kant-cpr-{lang}"
+    paras = [p for s in json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))["sections"] for p in s["paragraphs"]]
+    groups = {}
+    for e in sorted(kg.G):
+        k = e if lang == "en" else amap[e]
+        if k is not None: groups.setdefault(k, []).append(e)
+    items = {}
+    for k, es in groups.items():
+        t = "\n\n".join(kg.G[e][0] for e in es)
+        s = " ".join(kg.G[e][1] for e in es) if len(es) <= 2 else kg.G[max(es, key=lambda e: len(kg.G[e][0]))][1]
+        items[fingerprint(paras[k])] = {"i": k, "t": t, "s": s}
+    out = {"textId": tid, "title": "白话导读", "label": "AI 解读", "note": note, "count": len(items), "total": len(paras), "items": items}
+    json.dump(out, open(os.path.join(ROOT, "plain", f"{tid}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{tid}: {len(items)} / {len(paras)}")

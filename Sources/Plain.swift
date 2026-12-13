@@ -13,6 +13,7 @@ struct PlainDoc: Codable {
     let textId: String
     let count: Int
     let total: Int
+    let label: String?          // 如“AI 解读”：讲解是 AI 写的，界面上要注明
     let items: [String: PlainItem]
 }
 
@@ -34,7 +35,7 @@ final class PlainStore {
             docs[id] = doc
         }
         if !fetched.contains(id) {
-            let result = await Task.detached { await Mirror.shared.fetch("plain/\(id).json") }.value
+            let result = await DataRef.fetch("plain/\(id).json")
             if let res = result, res.1 == 200, let doc = try? JSONDecoder().decode(PlainDoc.self, from: res.0) {
                 try? res.0.write(to: file, options: .atomic)
                 docs[id] = doc
@@ -45,6 +46,9 @@ final class PlainStore {
         }
         return docs[id]
     }
+
+    /// 已载入的白话稿的标注（如“AI 解读”）
+    func label(_ id: String) -> String? { docs[id]?.label }
 
     /// 只查一段（播放页用）
     func item(_ id: String, text: String) async -> PlainItem? {
@@ -57,6 +61,7 @@ struct PlainBlock: View {
     let item: PlainItem
     var fontSize: Double = 17
     var alone = false
+    var label: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.t)
@@ -69,6 +74,11 @@ struct PlainBlock: View {
                 .font(.system(size: fontSize - 3, weight: .medium))
                 .foregroundStyle(Moon.gold)
                 .fixedSize(horizontal: false, vertical: true)
+            if let label {
+                Text("\(label) · 以原文为准")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(alone ? 0 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
