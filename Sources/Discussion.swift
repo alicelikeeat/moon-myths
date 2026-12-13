@@ -99,10 +99,11 @@ final class DiscussionStore {
         if let t = fetchedAt[textId] {
             filter["since"] = t - 600                     // 留出手机与中继之间的时钟误差
             filter["limit"] = 500
-        }
+        } else {
 #if DEBUG
-        else if let s = staleAt { filter["until"] = s; stamp = s }
+            if let s = staleAt { filter["until"] = s; stamp = s }
 #endif
+        }
         let (evs, answered) = await RelayPool.queryReport(filter)
         for e in evs { add(e) }
         if answered > 0 { fetchedAt[textId] = max(fetchedAt[textId] ?? 0, stamp) }
