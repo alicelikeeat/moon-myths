@@ -253,6 +253,15 @@ struct BookReaderView: View {
 // MARK: - 阅读器
 
 struct ReaderView: View {
+    /// DEBUG：截图时把注疏直接展开（-openComments）
+    static var debugOpenComments: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-openComments")
+        #else
+        false
+        #endif
+    }
+
     let textId: String
     var query: String? = nil
     var targets: [String] = []
@@ -789,7 +798,8 @@ private struct ReaderContent: View {
                         CommentaryBox(notes: notes, info: Dictionary(c.sources.map { ($0.name, [$0.author, $0.note].compactMap { $0 }.joined(separator: "\n")) }) { a, _ in a },
                                       gloss: gloss, glossOn: glossOn, para: p.id,
                                       onTranslate: { sel in translateReq = TranslateRequest(text: sel, docLang: "en") },
-                                      onEudic: { sel in DictPiP.shared.show(sel) })
+                                      onEudic: { sel in DictPiP.shared.show(sel) },
+                                      startOpen: ReaderView.debugOpenComments)
                     }
                 }
                 // 至高与精讲段落保留金色入口；其余段落的动画、讨论、书签收进段尾小标记，点开才出现

@@ -414,7 +414,7 @@ final class CommentStore {
             docs[id] = doc
         }
         if !fetched.contains(id) {
-            let result = await Task.detached { await Mirror.shared.fetch("comments/\(id).json") }.value
+            let result = await DataRef.fetch("comments/\(id).json")
             if let res = result, res.1 == 200,
                let doc = try? JSONDecoder().decode(CommentDoc.self, from: res.0) {
                 try? res.0.write(to: file, options: .atomic)
