@@ -177,6 +177,8 @@ struct BookReaderView: View {
     var paragraph: Int? = nil
     @State private var volume: String = ""
     @AppStorage("readerLang") private var langRaw = PassageLang.original.rawValue
+    /// 截图用：`-readerQueryAny` 让 `-readerQuery` 在切到别的版本（如英译）时也生效
+    private static let queryAnyVersion = ProcessInfo.processInfo.arguments.contains("-readerQueryAny")
 
     var body: some View {
         let texts = fullTexts[book.id] ?? []
@@ -202,7 +204,7 @@ struct BookReaderView: View {
                 }
                 if !volume.isEmpty {
                     let plan = readingPlan(lang: lang, origLang: origLang, texts: texts)
-                    ReaderView(textId: plan.textId, query: plan.textId == volume ? query : nil,
+                    ReaderView(textId: plan.textId, query: plan.textId == volume || Self.queryAnyVersion ? query : nil,
                                targets: plan.targets, hideOriginal: plan.hideOriginal,
                                paragraph: plan.textId == volume ? paragraph : nil)
                         .id("\(plan.textId)|\(langRaw)")
@@ -340,6 +342,10 @@ private struct ReaderContent: View {
     /// 白话版：段落指纹 → 白话译文与一句话要点
     @State private var plain: [Int: PlainItem] = [:]
     @AppStorage("plainMode") private var plainMode = "both"     // orig 原文 / both 对照 / plain 白话
+    /// 德英对照：另一版本按段对齐的文字（段号 → 文字）
+    @State private var parallel: [Int: String] = [:]
+    @State private var parallelLang = ""
+    @AppStorage("parallelOn") private var parallelOn = true
     @State private var playing: AnimPlay?
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
@@ -458,6 +464,10 @@ private struct ReaderContent: View {
                 } else if let last = ReaderPrefs.lastPosition(doc.id), last > 0 {
                     proxy.scrollTo(last, anchor: .top)
                 }
+                if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {
+                    parallelLang = pa.lang
+                    parallel = Dictionary(uniqueKeysWithValues: pa.paras.enumerated().filter { !$0.element.isEmpty }.map { ($0.offset, $0.element) })
+                }
                 comments = await CommentStore.shared.load(doc.id)
                 if let pd = await PlainStore.shared.load(doc.id) {
                     var m: [Int: PlainItem] = [:]
@@ -524,7 +534,9 @@ private struct ReaderContent: View {
             case .search: SearchSheet(paras: paras) { jump($0) }
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
-            case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn)
+            case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn,
+                                                parallelOn: $parallelOn,
+                                                parallelName: parallel.isEmpty ? nil : (parallelLang == "de" ? "对照德文原文" : "对照 Meiklejohn 英译"))
             }
         }
     }
@@ -693,7 +705,10 @@ private struct ReaderContent: View {
                     let t = translator(lang).text(for: p.id)
                     let off = translator(lang).failed != nil
                     if !(t == nil && off && !hideOriginal) {
-                        if let t, !glossOn || !hideOriginal {
+                        if let t, t.isEmpty {
+                            // 人工译本里这一段没有对应（如德文原文里英译没有的段落）
+                            EmptyView()
+                        } else if let t, !glossOn || !hideOriginal {
                             selectable(t, p: p, marked: marked, size: hideOriginal ? fontSize : fontSize - 2, serif: lang != "zh",
                                        opacity: hideOriginal ? 0.9 : 0.65, spacing: fontSize * 0.3, lang: lang)
                         } else if t == nil {
@@ -704,6 +719,21 @@ private struct ReaderContent: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                }
+                // 德英对照：英译下面是对应的德文原文，德文下面是对应的英译
+                if parallelOn, !targets.contains(parallelLang), let other = parallel[p.id], !other.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(parallelLang == "de" ? "德文原文" : "Meiklejohn 英译")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Moon.gold.opacity(0.85))
+                        selectable(other, p: p, marked: marked, size: fontSize - 2, serif: true,
+                                   opacity: 0.62, spacing: fontSize * 0.3, lang: parallelLang)
+                    }
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Moon.gold.opacity(0.35)).frame(width: 2)
+                    }
+                    .accessibilityIdentifier("reader.parallel")
                 }
                 if let c = comments {
                     let notes = c.sources.compactMap { s in s.items[String(p.id)].map { (s.name, $0) } }
@@ -823,6 +853,8 @@ private struct ReadingSettingsSheet: View {
     @Binding var plainMode: String
     let hasPlain: Bool
     @Binding var glossOn: Bool
+    @Binding var parallelOn: Bool
+    var parallelName: String?
     @AppStorage("appearance") private var appearance = "dark"
 
     var body: some View {
@@ -846,6 +878,14 @@ private struct ReadingSettingsSheet: View {
                         }
                         .pickerStyle(.segmented)
                         .accessibilityIdentifier("reader.plain")
+                    }
+                }
+                if let parallelName {
+                    Section {
+                        Toggle(isOn: $parallelOn) { Label(parallelName, systemImage: "text.alignleft") }
+                            .accessibilityIdentifier("reader.parallelToggle")
+                    } footer: {
+                        Text("每段下面显示另一个版本里对应的段落。英译把一些德文长段拆成了几段，对应关系是按段落自动算出来的。")
                     }
                 }
                 Section {
