@@ -94,6 +94,15 @@ struct HomeView: View {
     @AppStorage("ratingsRev") private var ratingsRev = 0
     @AppStorage("lastBook") private var lastBook = ""
     @AppStorage("lastText") private var lastText = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var contentID: String {
+        let mode = home3D ? "3d" : ""
+        let blind = blindMode ? "b\(ratingsRev)" : ""
+        return style + mode + nameLang + blind
+    }
+    private var switchTransition: AnyTransition {
+        reduceMotion ? AnyTransition.opacity : AnyTransition(BlurReplaceTransition(configuration: .upUp))
+    }
     private var has3D: Bool { ["tree", "pyramid", "table", "heaven", "temple"].contains(style) }
     private let styles: [(String, String, String)] = [
         ("tree", "世界树", "tree"), ("pyramid", "金字塔", "triangle"), ("table", "圆桌", "circle.circle"),
@@ -150,8 +159,9 @@ struct HomeView: View {
                     default: if home3D { WorldTree3DView() } else { WorldTreeView() }
                     }
                 }
-                .id(style + (home3D ? "3d" : "") + nameLang + (blindMode ? "b\(ratingsRev)" : ""))
-                .transition(.opacity)
+                .id(contentID)
+                // 切换视图：旧视图模糊着退下、新视图从模糊里清晰出来（原来是硬切淡入）
+                .transition(switchTransition)
             }
             .navigationDestination(item: $resume) { r in
                 if let b = findBook(r.book) {
@@ -161,11 +171,11 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Picker("首页", selection: Binding(get: { style }, set: { v in withAnimation(.smooth(duration: 0.4)) { style = v } })) {
+                        Picker("首页", selection: Binding(get: { style }, set: { v in withAnimation(.smooth(duration: 0.5)) { style = v } })) {
                             ForEach(styles, id: \.0) { s in Label(s.1, systemImage: s.2).tag(s.0) }
                         }
                         if has3D {
-                            Toggle(isOn: Binding(get: { home3D }, set: { v in withAnimation(.smooth(duration: 0.4)) { home3D = v } })) {
+                            Toggle(isOn: Binding(get: { home3D }, set: { v in withAnimation(.smooth(duration: 0.5)) { home3D = v } })) {
                                 Label("3D 视图", systemImage: "cube")
                             }
                             .accessibilityIdentifier("home.3d")
@@ -176,8 +186,11 @@ struct HomeView: View {
                         }
                     } label: {
                         Label("视图", systemImage: styles.first { $0.0 == style }?.2 ?? "tree")
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .accessibilityIdentifier("home.style")
+                    .sensoryFeedback(.selection, trigger: style)
+                    .sensoryFeedback(.selection, trigger: home3D)
                 }
                 if blindMode {
                     // 未评分模式下顶部常驻一枚标记：一眼看出当前是自己打分，点开就是“我的评分”
