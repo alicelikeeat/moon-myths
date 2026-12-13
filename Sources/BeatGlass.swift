@@ -75,13 +75,22 @@ struct BeatGlassOverlay: View {
         let _ = model.dragTick
         GeometryReader { geo in
             let items = beat < 0 ? [] : surface.glassItems(beat: beat, size: geo.size)
-            GlassEffectContainer(spacing: 14) {
-                ZStack(alignment: .topLeading) {
-                    Color.clear
-                    ForEach(items) { item in
-                        node(item)
-                            .position(x: item.cx, y: item.cy)
+            ZStack(alignment: .topLeading) {
+                GlassEffectContainer(spacing: 14) {
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                        ForEach(items) { item in
+                            node(item)
+                                .position(x: item.cx, y: item.cy)
+                        }
                     }
+                }
+                // 高光单独一层放在玻璃上面（玻璃容器里的叠加层会被玻璃吃掉），和玻璃用同一个动画，始终对齐
+                ForEach(items) { item in
+                    shine(item)
+                        .frame(width: item.w, height: item.h)
+                        .position(x: item.cx, y: item.cy)
+                        .transition(.opacity)
                 }
             }
         }
@@ -110,7 +119,6 @@ struct BeatGlassOverlay: View {
                                      center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: n.w * 0.55))
                 .frame(width: n.w, height: n.h)
                 .glassEffect(Glass.regular.tint(color.opacity(0.38 * a)), in: .circle)
-                .overlay { OrbShine(alpha: a) }
                 .background { DropShadow(alpha: a, w: n.w, h: n.h) }
                 .glassEffectID(n.id, in: ns)
                 .glassEffectTransition(.materialize)
@@ -120,13 +128,23 @@ struct BeatGlassOverlay: View {
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: n.w, height: n.h)
                 .glassEffect(Glass.regular.tint(color.opacity(0.3 * a)), in: .rect(cornerRadius: corner))
-                .overlay {
-                    RoundedRectangle(cornerRadius: corner)
-                        .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.85 * a), color.opacity(0.25 * a), Color.white.opacity(0.35 * a)],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                }
                 .glassEffectID(n.id, in: ns)
                 .glassEffectTransition(.materialize)
+        }
+    }
+}
+
+extension BeatGlassOverlay {
+    @ViewBuilder
+    fileprivate func shine(_ n: BeatGlassItem) -> some View {
+        let a = n.opacity
+        switch n.shape {
+        case .circle:
+            OrbShine(alpha: a)
+        case .rect(let corner):
+            RoundedRectangle(cornerRadius: corner)
+                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.85 * a), animColor(n.color).opacity(0.25 * a), Color.white.opacity(0.35 * a)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
         }
     }
 }
