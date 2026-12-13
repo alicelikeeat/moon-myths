@@ -768,7 +768,7 @@ private struct ReaderContent: View {
     /// 译文出处说明：人工译本写明译者，机器翻译提醒仅供参考
     private var translationNote: String {
         func name(_ l: String) -> String { l == "zh" ? "中文" : "English" }
-        let human = targets.compactMap { l in translator(l).credit.map { "\(name(l))为\($0)" } }
+        let human = targets.compactMap { l in translator(l).credit.map { "\(name(l)) 为\($0)" } }
         let machine = targets.filter { translator($0).credit == nil }
         var parts: [String] = []
         if !human.isEmpty { parts.append(human.joined(separator: "；") + "（人工翻译）。") }

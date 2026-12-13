@@ -107,7 +107,13 @@ struct TranslateRequest: Identifiable {
 struct TranslatePanel: View {
     let req: TranslateRequest
     let engine: GlossEngine
-    @State private var target: GlossLang = .zh
+    @State private var target: GlossLang
+
+    init(req: TranslateRequest, engine: GlossEngine) {
+        self.req = req
+        self.engine = engine
+        _target = State(initialValue: engine.target)
+    }
     @State private var result: String?
     @State private var dict: [(String, [String])] = []
     @State private var latin: [LatinSense] = []
@@ -119,6 +125,8 @@ struct TranslatePanel: View {
     @State private var credit: String?
     /// 实际送去机器翻译的文字（论语从英译或白话转译，不直接翻文言）
     @State private var input = ""
+    /// 参考译文只查一次；放在独立任务里，切换语言时不会被取消（否则下载一半就退回机器翻译）
+    @State private var refsTask: Task<[TranslationRef], Never>?
 
     private var isWord: Bool { !req.text.contains(" ") && req.text.count <= 24 || (source == .zh && req.text.count <= 4) }
 
@@ -214,7 +222,6 @@ struct TranslatePanel: View {
         }
         .task(id: target) { await run() }
         .onAppear {
-            target = engine.target
             source = engine.detect(req.context ?? req.text, docLang: req.docLang)
         }
     }
@@ -224,8 +231,13 @@ struct TranslatePanel: View {
         let src = engine.detect(req.context ?? req.text, docLang: req.docLang)
         source = src
         if src == .la, isWord { latin = await LatinLexicon.shared.lookup(req.text) }
-        // 《论语》等有人工译本的整段：先用理雅各英译、Pure 白话
-        let refs = isWord ? [] : await AlignedTexts.refs(for: req.text)
+        // 《论语》等有人工译本的整段：先用理雅各英译、Pure 白话（同一段只查一次）
+        if refsTask == nil {
+            let text = req.text, word = isWord
+            refsTask = Task { word ? [] : await AlignedTexts.refs(for: text) }
+        }
+        let refs = await refsTask?.value ?? []
+        if Task.isCancelled { return }
         if let r = refs.first(where: { $0.lang == target.rawValue }) {
             result = r.text; credit = r.credit
             return
@@ -233,24 +245,31 @@ struct TranslatePanel: View {
         if src == target { result = req.text; return }
         // 没有这种语言的人工译本：从英译（其次白话）转译，不直接翻文言
         var from = src
+        var text = req.text
         if let base = refs.first(where: { $0.lang == "en" }) ?? refs.first(where: { $0.lang == "zh" && $0.credit == "Pure 白话" }),
            let l = GlossLang(rawValue: base.lang), l != target {
-            input = base.text; from = l
+            text = base.text; from = l
             credit = "据\(base.credit)转译 · 机器翻译，仅供参考"
         } else if !refs.isEmpty || src == .zh {
             credit = "机器翻译，仅供参考"
         }
         if TranslateMode.current == .online,
-           let r = await OnlineTranslator.shared.translate([input], from: from.rawValue, to: target.rawValue)?.first, !r.isEmpty {
+           let r = await OnlineTranslator.shared.translate([text], from: from.rawValue, to: target.rawValue)?.first, !r.isEmpty {
+            if Task.isCancelled { return }
             result = r
             if isWord { dict = await OnlineTranslator.shared.dictionary(req.text, from: src.rawValue, to: target.rawValue) }
             return
         }
+        if Task.isCancelled { return }
         if src == .la {
             result = latin.first.map { $0.meaning } ?? "—"
             note = "在线翻译不可用，显示的是 WORDS 词典的英文释义。"
             return
         }
+        #if DEBUG
+        note = "在线翻译失败（\(from.rawValue) → \(target.rawValue)，参考译文 \(refs.map(\.lang).joined(separator: ","))），改用 Apple 离线翻译"
+        #endif
+        input = text
         config = TranslationSession.Configuration(source: from.locale, target: target.locale)
     }
 }
