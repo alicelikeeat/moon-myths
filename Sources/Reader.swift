@@ -145,6 +145,11 @@ enum ReaderPrefs {
     }
     static func setLastPosition(_ id: String, _ p: Int) {
         UserDefaults.standard.set(p, forKey: "lastPos-\(id)")
+        if p > furthest(id) { UserDefaults.standard.set(p, forKey: "furthest-\(id)") }
+    }
+    /// 读到过的最远一段，全书结构图用来标“读过”
+    static func furthest(_ id: String) -> Int {
+        UserDefaults.standard.integer(forKey: "furthest-\(id)")
     }
     /// 最近读的书与版本，首页“继续阅读”用
     static func setLastRead(book: String, text: String) {
@@ -362,7 +367,7 @@ private struct ReaderContent: View {
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy, structure; var id: String { rawValue } }
 
     private var supremeItems: [SupremeItem] {
         anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
@@ -467,6 +472,9 @@ private struct ReaderContent: View {
                 #if DEBUG
                 // 截图用：`-openAntinomy` 打开二律背反对照
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
+                if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure") {
+                    Task { try? await Task.sleep(for: .seconds(3.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
+                }
                 #endif
                 if AlignedTexts.hasParallel(doc.id), let pa = await AlignedTexts.parallel(for: doc.id) {
                     parallelLang = pa.lang
@@ -498,6 +506,7 @@ private struct ReaderContent: View {
                         Button("至高目录", systemImage: "crown") { sheet = .supreme }
                     }
                     if doc.id.hasPrefix("kant-cpr") {
+                        Button("全书结构", systemImage: "building.columns") { sheet = .structure }
                         Button("二律背反对照", systemImage: "arrow.left.arrow.right") { sheet = .antinomy }
                     }
                 } label: {
@@ -541,6 +550,7 @@ private struct ReaderContent: View {
             case .search: SearchSheet(paras: paras) { jump($0) }
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
             case .antinomy: AntinomyCompareView(textId: doc.id) { jump($0) }
+            case .structure: KantStructureView(textId: doc.id, total: paras.count, current: current) { jump($0) }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
             case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn,
                                                 parallelOn: $parallelOn,

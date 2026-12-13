@@ -138,6 +138,13 @@ jobs:
             run_shot "antinomy-4-done-dark" $A -readerLang original -antinomy 3 -antinomyDone -appearance dark
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
+          if [ "${{ inputs.only }}" = "structure" ]; then
+            S="-openReader kant-cpr -autoDownload -readerQueryAny -openStructure"
+            run_shot "structure-1-new" $S -readerLang english -appearance light
+            run_shot "structure-2-deduction" $S -readerLang english -readerQuery "Of the Possibility of a Conjunction" -appearance light
+            run_shot "structure-3-late" $S -readerLang english -readerQuery "To this highest standpoint I am conducted" -appearance light
+            run_shot "structure-4-de-dark" $S -readerLang original -readerQuery "Wir haben zwei Ausdrücke: Welt und Natur" -appearance dark
+          fi
           if [ "${{ inputs.only }}" = "parallel" ]; then
             P="-openReader kant-cpr -autoDownload -alignRef kant-parallel -readerQueryAny"
             run_shot "parallel-en-sensibility" $P -readerLang english -readerQuery "We apply the term sensibility" -appearance light
