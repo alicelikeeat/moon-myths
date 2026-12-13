@@ -351,6 +351,9 @@ private struct ReaderContent: View {
     @State private var parallel: [Int: String] = [:]
     @State private var parallelLang = ""
     @AppStorage("parallelOn") private var parallelOn = true
+    @AppStorage("termsOn") private var termsOn = true
+    @State private var termDoc: TermDoc?
+    @State private var termOpen: KantTerm?
     @State private var playing: AnimPlay?
     @State private var gloss = GlossEngine()
     @State private var translateReq: TranslateRequest?
@@ -367,7 +370,7 @@ private struct ReaderContent: View {
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy, structure; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy, structure, terms; var id: String { rawValue } }
 
     private var supremeItems: [SupremeItem] {
         anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
@@ -480,6 +483,16 @@ private struct ReaderContent: View {
                     parallelLang = pa.lang
                     parallel = Dictionary(uniqueKeysWithValues: pa.paras.enumerated().filter { !$0.element.isEmpty }.map { ($0.offset, $0.element) })
                 }
+                termDoc = await TermStore.shared.load(doc.id)
+                #if DEBUG
+                // 截图用：`-termCard <中文术语>` 打开术语卡，`-openTerms` 打开术语表
+                let targs = ProcessInfo.processInfo.arguments
+                if let i = targs.firstIndex(of: "-termCard"), targs.indices.contains(i + 1) {
+                    try? await Task.sleep(for: .seconds(2))
+                    termOpen = termDoc?.terms.first { $0.zh == targs[i + 1] }
+                }
+                if targs.contains("-openTerms"), termDoc != nil { sheet = .terms }
+                #endif
                 comments = await CommentStore.shared.load(doc.id)
                 if let pd = await PlainStore.shared.load(doc.id) {
                     var m: [Int: PlainItem] = [:]
@@ -507,6 +520,9 @@ private struct ReaderContent: View {
                     }
                     if doc.id.hasPrefix("kant-cpr") {
                         Button("全书结构", systemImage: "building.columns") { sheet = .structure }
+                        if termDoc != nil {
+                            Button("康德术语表", systemImage: "character.book.closed") { sheet = .terms }
+                        }
                         Button("二律背反对照", systemImage: "arrow.left.arrow.right") { sheet = .antinomy }
                     }
                 } label: {
@@ -537,6 +553,9 @@ private struct ReaderContent: View {
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
         .sheet(item: $discussing) { t in DiscussionView(target: t) }
+        .sheet(item: $termOpen) { t in
+            if let td = termDoc { TermCardView(term: t, doc: td, current: current) { p in termOpen = nil; jump(p) } }
+        }
         .onChange(of: gloss.detailRequest?.id) { _, _ in
             if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
         }
@@ -551,9 +570,11 @@ private struct ReaderContent: View {
             case .bookmarks: BookmarkSheet(paras: paras, marks: bookmarks) { jump($0) }
             case .antinomy: AntinomyCompareView(textId: doc.id) { jump($0) }
             case .structure: KantStructureView(textId: doc.id, total: paras.count, current: current) { jump($0) }
+            case .terms:
+                if let td = termDoc { TermGlossaryView(doc: td, current: current) { jump($0) } }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
             case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn,
-                                                parallelOn: $parallelOn,
+                                                parallelOn: $parallelOn, termsOn: termDoc == nil ? nil : $termsOn,
                                                 parallelName: parallel.isEmpty ? nil : (parallelLang == "de" ? "对照德文原文" : "对照 Meiklejohn 英译"))
             }
         }
@@ -738,6 +759,13 @@ private struct ReaderContent: View {
                         }
                     }
                 }
+                // 康德术语卡：这段出现的关键术语
+                if termsOn, let td = termDoc {
+                    let ts = td.terms(at: p.id)
+                    if !ts.isEmpty {
+                        TermChips(terms: ts, english: doc.id.hasSuffix("-en")) { termOpen = $0 }
+                    }
+                }
                 // 德英对照：英译下面是对应的德文原文，德文下面是对应的英译
                 if parallelOn, !targets.contains(parallelLang), let other = parallel[p.id], !other.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
@@ -872,6 +900,7 @@ private struct ReadingSettingsSheet: View {
     let hasPlain: Bool
     @Binding var glossOn: Bool
     @Binding var parallelOn: Bool
+    var termsOn: Binding<Bool>?
     var parallelName: String?
     @AppStorage("appearance") private var appearance = "dark"
 
@@ -904,6 +933,13 @@ private struct ReadingSettingsSheet: View {
                             .accessibilityIdentifier("reader.parallelToggle")
                     } footer: {
                         Text("每段下面显示另一个版本里对应的段落。英译把一些德文长段拆成了几段，对应关系是按段落自动算出来的。")
+                    }
+                }
+                if let termsOn {
+                    Section {
+                        Toggle(isOn: termsOn) { Label("术语卡", systemImage: "character.book.closed") }
+                    } footer: {
+                        Text("每段末尾列出这段的康德术语，点开看通行译名和一句白话说明（AI 解读）。")
                     }
                 }
                 Section {
