@@ -155,7 +155,9 @@ enum RelayPool {
         guard let u = URL(string: url) else { return ([], false) }
         let ws = URLSession.shared.webSocketTask(with: u)
         ws.resume()
-        defer { ws.cancel(with: .goingAway, reason: nil) }
+        // 中继连不上时 send 会一直等连接，不受下面的 deadline 约束：到点直接关掉，send / receive 立刻出错返回
+        let watchdog = Task { try? await Task.sleep(for: .seconds(timeout + 1)); ws.cancel(with: .goingAway, reason: nil) }
+        defer { watchdog.cancel(); ws.cancel(with: .goingAway, reason: nil) }
         let sub = String(UUID().uuidString.prefix(8))
         guard let req = try? JSONSerialization.data(withJSONObject: ["REQ", sub, filter]),
               let s = String(data: req, encoding: .utf8) else { return ([], false) }
@@ -209,7 +211,9 @@ enum RelayPool {
               let s = String(data: req, encoding: .utf8) else { ws.cancel(); return }
         await withTaskCancellationHandler {
             defer { ws.cancel(with: .goingAway, reason: nil) }
-            do { try await ws.send(.string(s)) } catch { return }
+            let watchdog = Task { try? await Task.sleep(for: .seconds(10)); ws.cancel(with: .goingAway, reason: nil) }
+            do { try await ws.send(.string(s)) } catch { watchdog.cancel(); return }
+            watchdog.cancel()
             while !Task.isCancelled {
                 guard let msg = try? await ws.receive() else { return }      // 断开或被取消
                 guard case .string(let text) = msg, let data = text.data(using: .utf8),
@@ -237,7 +241,8 @@ enum RelayPool {
                     guard let u = URL(string: r) else { return false }
                     let ws = URLSession.shared.webSocketTask(with: u)
                     ws.resume()
-                    defer { ws.cancel(with: .goingAway, reason: nil) }
+                    let watchdog = Task { try? await Task.sleep(for: .seconds(8)); ws.cancel(with: .goingAway, reason: nil) }
+                    defer { watchdog.cancel(); ws.cancel(with: .goingAway, reason: nil) }
                     do { try await ws.send(.string(s)) } catch { return false }
                     let deadline = Date().addingTimeInterval(6)
                     while Date() < deadline {
