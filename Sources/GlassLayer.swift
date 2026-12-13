@@ -140,6 +140,21 @@ struct LiveCanvas: View {
     @State private var size: CGSize = .zero
     /// 原生 Liquid Glass 节点：逐帧重建玻璃视图，很耗电；默认关闭，改用单遍绘制的仿玻璃
     @AppStorage("nativeGlassAnim") private var nativeGlass = false
+    /// 数据动画的节点用按拍更新的原生玻璃（BeatGlass.swift）：默认打开
+    @AppStorage("beatGlassAnim") private var beatGlassPref = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 这块画布的玻璃层；画布是别的模式时为 nil
+    private var beatGlass: GlassSurface? {
+        guard beatGlassPref, !reduceTransparency else { return nil }
+        return surface as? GlassSurface
+    }
+    /// 每帧告诉动画：节点由谁来画
+    private func markGlass(_ active: Bool) {
+        guard let g = surface as? GlassSurface else { return }
+        g.glassActive = active
+        g.calmMotion = reduceMotion
+    }
     /// 滚出屏幕或离开页面时暂停绘制
     @State private var visible = true
 
@@ -173,6 +188,7 @@ struct LiveCanvas: View {
                         : cam
                     Canvas { ctx, size in
                         HeadlineInset.left = headInset
+                        markGlass(false)
                         let beat = drawIn3D(draw, &ctx, size, t, cam: sway, cache: cache, tier: tier)
                         clock?.beat = beat
                         drawHighlight(&ctx, cache, now)
@@ -213,11 +229,24 @@ struct LiveCanvas: View {
     /// 2D（默认）：一张画布一次画完——仿玻璃的圆与方框、线条、粒子、文字都在同一遍里，
     /// 不再逐帧生成原生玻璃视图，主线程负担小得多
     private var fast: some View {
+        let glass = beatGlass
+        // 玻璃放在画布下面：线条、箭头和字画在玻璃之上，不会被玻璃折射糊掉
+        return ZStack(alignment: .topLeading) {
+            if let glass {
+                BeatGlassOverlay(surface: glass, speed: clock?.speed ?? 1)
+                    .onDisappear { glass.glassModel.reset() }
+            }
+            fastCanvas(glass: glass != nil)
+        }
+    }
+
+    private func fastCanvas(glass: Bool) -> some View {
         TimelineView(.animation(minimumInterval: frameInterval, paused: !visible)) { tl in
             let now = tl.date.timeIntervalSinceReferenceDate
             let t = clock?.time(now) ?? now
             Canvas { ctx, size in
                         HeadlineInset.left = headInset
+                markGlass(glass)
                 drawAtmosphere(&ctx, size)
                 cache.labels.removeAll(keepingCapacity: true)
                 cache.nodes.removeAll(keepingCapacity: true)
@@ -254,6 +283,7 @@ struct LiveCanvas: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
                         HeadlineInset.left = headInset
+                    markGlass(false)
                     // 1. 线条与粒子：按叠加层的时刻绘制
                     GlassBuffer.current = discard
                     draw(&ctx, size, shownTime)

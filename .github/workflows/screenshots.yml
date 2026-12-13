@@ -82,6 +82,38 @@ jobs:
             run_shot "3d-supreme-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "glass" ]; then
+            for i in 0 1 60 200; do
+              run_shot "glass-lunyu-$i" -openScene lunyu-zh $i -appearance light
+              sleep 6; xcrun simctl io "$UDID" screenshot "shots/glass-lunyu-$i-late.png"
+            done
+            run_shot "glass-lunyu-0-dark" -openScene lunyu-zh 0 -appearance dark
+            run_shot "glass-lunyu-0-off" -openScene lunyu-zh 0 -beatGlassAnim NO -appearance light
+            run_shot "glass-kant-0" -openScene kant-cpr-en 0 -appearance light
+            sleep 5; xcrun simctl io "$UDID" screenshot "shots/glass-kant-0-late.png"
+            exit_early=1
+          fi
+          if [ "${{ inputs.only }}" = "keys" ]; then
+            K="-keysRef key-chars"
+            run_shot "keys-lunyu-0-paused" -openScene lunyu-zh 22 -pausePlayback $K -appearance light
+            run_shot "keys-lunyu-0" -openScene lunyu-zh 22 $K -appearance light
+            sleep 3; xcrun simctl io "$UDID" screenshot "shots/keys-lunyu-0-late.png"
+            run_shot "keys-lunyu-0-dark" -openScene lunyu-zh 22 -pausePlayback $K -appearance dark
+            run_shot "keys-lunyu-0-still" -openScene lunyu-zh 22 -pausePlayback -keyCharsMove NO $K -appearance light
+            run_shot "keys-lunyu-16-paused" -openScene lunyu-zh 38 -pausePlayback $K -appearance light
+            run_shot "keys-lunyu-12-paused" -openScene lunyu-zh 34 -pausePlayback $K -appearance light
+            run_shot "keys-kant-0" -openScene kant-cpr-en 0 $K -appearance light
+            exit_early=1
+          fi
+          if [ "${{ inputs.only }}" = "concepts" ]; then
+            C="-keysRef concept-map -conceptsRef concept-map -pausePlayback -scrollBottom"
+            run_shot "concepts-lunyu-0-first" -openScene lunyu-zh 22 $C -appearance light
+            run_shot "concepts-lunyu-0" -openScene lunyu-zh 22 $C -conceptSeed 120 -appearance light
+            run_shot "concepts-lunyu-16-dark" -openScene lunyu-zh 38 $C -conceptSeed 120 -appearance dark
+            run_shot "concepts-lunyu-1" -openScene lunyu-zh 23 $C -conceptSeed 512 -appearance light
+            run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "dict" ]; then
             D="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
             run_shot "dict-lunyu-0-warm" $D -appearance light
