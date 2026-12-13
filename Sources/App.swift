@@ -47,6 +47,13 @@ struct PureApp: App {
         return (args[i + 1], n)
     }()
 
+    /// 截图用：`-openDiscussion <全文 id> <段号>` 直接打开某一段的讨论
+    private let discussLaunch: (String, Int)? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-openDiscussion"), i + 2 < args.count, let n = Int(args[i + 2]) else { return nil }
+        return (args[i + 1], n)
+    }()
+
     private let animGrid: (String, Int, Int)? = {
         let args = ProcessInfo.processInfo.arguments
         func value(_ key: String) -> String? {
@@ -81,6 +88,8 @@ struct PureApp: App {
                     FormulaDemoView()
                 } else if let t = translateLaunch {
                     TranslateLaunchView(textId: t.0, index: t.1)
+                } else if let d = discussLaunch {
+                    DiscussLaunchView(textId: d.0, index: d.1)
                 } else if let s = sceneLaunch {
                     SceneLaunchView(textId: s.0, index: s.1)
                 } else if let g = animGrid {

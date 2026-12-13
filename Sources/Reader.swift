@@ -325,6 +325,7 @@ private struct ReaderContent: View {
     @State private var zh = Translator(target: "zh")
     @State private var en = Translator(target: "en")
     private func translator(_ lang: String) -> Translator { lang == "zh" ? zh : en }
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage("readerFont") private var fontSize = 18.0
     @State private var paras: [Para] = []
@@ -511,6 +512,10 @@ private struct ReaderContent: View {
         }
         .sheet(item: $translateReq) { r in TranslatePanel(req: r, engine: gloss) }
         .sheet(item: $discussing) { t in DiscussionView(target: t) }
+        // 回到前台时补取新评论，段落旁的讨论数跟上网页和别的手机
+        .onChange(of: scenePhase) { _, p in
+            if p == .active { Task { await DiscussionStore.shared.loadBook(doc.id) } }
+        }
         .onChange(of: gloss.detailRequest?.id) { _, _ in
             if let d = gloss.detailRequest { translateReq = d; gloss.detailRequest = nil }
         }

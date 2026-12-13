@@ -55,6 +55,18 @@ jobs:
             xcrun simctl launch "$UDID" com.alicelikeeat.purephilosophy "$@"
             sleep 7
             xcrun simctl io "$UDID" screenshot "shots/$name.png"; }
+          if [ "${{ inputs.only }}" = "discuss" ]; then
+            # 《纯粹理性批判》英译第 78 段（第一版序言开头）。STALE 之后网页上有一条回复：
+            # stale-old 应该看不到它（旧行为），stale 应该补回它，fresh 是正常打开
+            STALE=1797166800
+            late() { sleep 10; xcrun simctl io "$UDID" screenshot "shots/$1-late.png"; sleep 5; }
+            # 中继会限制同一 IP 的连接：最要紧的一张放在第一个启动
+            run_shot "discuss-stale" -openDiscussion kant-cpr-en 78 -discussStale $STALE -appearance light; late discuss-stale
+            run_shot "discuss-stale-old" -openDiscussion kant-cpr-en 78 -discussStale $STALE -discussNoRefresh -appearance light; late discuss-stale-old
+            run_shot "discuss-stale-dark" -openDiscussion kant-cpr-en 78 -discussStale $STALE -appearance dark; late discuss-stale-dark
+            run_shot "discuss-fresh" -openDiscussion kant-cpr-en 78 -appearance light; late discuss-fresh
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "formula" ]; then
             xcrun simctl terminate "$UDID" com.alicelikeeat.purephilosophy || true
             xcrun simctl launch "$UDID" com.alicelikeeat.purephilosophy -formulaDemo -appearance light

@@ -311,6 +311,12 @@ async function read(main, textId, jump) {
     b.closest('.para')?.classList.toggle('has-talk', c > 0)
   })
   store.addEventListener('change', refreshCounts)
+  // 回到这个标签页时补取新评论，段落旁的讨论数跟上 App
+  const onVisible = () => {
+    if (location.hash.indexOf(`#/read/${textId}`) !== 0) { document.removeEventListener('visibilitychange', onVisible); return }
+    if (document.visibilityState === 'visible') store.loadBook(textId)
+  }
+  document.addEventListener('visibilitychange', onVisible)
   const show = async (si, focus) => {
     cur = Math.max(0, Math.min(doc.sections.length - 1, si)); sel.value = cur
     toc.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === cur))
@@ -562,7 +568,16 @@ async function openDiscussion(t) {
     }
   }
   store.addEventListener('change', render); render()
-  store.loadBook(tgt.textId)
+  // 打开时补取新评论，并一直连着中继：App 或别的浏览器发的回复会自己出现；回到这个标签页时再补取一次
+  store.loadBook(tgt.textId, true)
+  const unwatch = store.watch(tgt.textId)
+  const onVisible = () => { if (document.visibilityState === 'visible') store.loadBook(tgt.textId, true) }
+  document.addEventListener('visibilitychange', onVisible)
+  const gone = new MutationObserver(() => {
+    if (document.body.contains(sh)) return
+    unwatch(); document.removeEventListener('visibilitychange', onVisible); store.removeEventListener('change', render); gone.disconnect()
+  })
+  gone.observe(document.body, { childList: true })
   const cnt = sh.querySelector('.composer .hint:last-child')
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; cnt.textContent = `公开发布到 Nostr 网络 · ${ta.value.trim().length} / 500 · ⌘/Ctrl + 回车发送` }
   ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sh.querySelector('[data-send]').click() } }
