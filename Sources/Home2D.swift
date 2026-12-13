@@ -263,7 +263,13 @@ struct RoundTableView: View {
                     .frame(width: S, height: S)
                     .allowsHitTesting(false)
                 center
-                ForEach(Array(order.enumerated()), id: \.element.id) { i, t in seat(t, i, order.count) }
+                // 82 个座位共用一个玻璃容器（与桌面分开，免得内圈座位和桌面玻璃融在一起）
+                GlassEffectContainer(spacing: 0) {
+                    ZStack {
+                        ForEach(Array(order.enumerated()), id: \.element.id) { i, t in seat(t, i, order.count) }
+                    }
+                    .frame(width: S, height: S)
+                }
             }
             .frame(width: S, height: S)
         }
@@ -304,12 +310,16 @@ struct RoundTableView: View {
     private var center: some View {
         VStack(spacing: 10) {
             if let id = focus, let t = thinkers.first(where: { $0.id == id }) {
+                CartoonAvatar(thinker: t, size: 34)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
                 Text(fullName(t)).font(.system(size: 30, weight: .semibold, design: .serif))
+                    .contentTransition(.opacity)
                 FameRing(score: fameTotal(t), size: 64)
                 Text(t.thesis).font(.footnote).foregroundStyle(Color.primary.opacity(0.7))
                     .multilineTextAlignment(.center).frame(width: 250)
                 Button("评分与证据") { detail = t }.buttonStyle(.glassProminent)
-            } else {
+            }
+            if focus == nil {
                 Text("圆 桌").font(.system(size: 40, weight: .semibold, design: .serif)).tracking(8)
                 Text("\(thinkers.count) 位思想家 · \(influences.count) 条影响关系").font(.footnote).foregroundStyle(Color.primary.opacity(0.55))
                 Text("金线为继承，红色虚线为批判").font(.caption2).foregroundStyle(Color.primary.opacity(0.45))
@@ -353,6 +363,7 @@ struct RoundTableView: View {
 
 struct HeavenView: View {
     @State private var detail: Thinker?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let S = 920.0
     private let ringSizes = [2, 3, 4, 5, 6, 8, 9, 11, 13]
     private let ringNames = ["原动天", "恒星天", "土星天", "木星天", "火星天", "太阳天", "金星天", "水星天", "月亮天"]
@@ -360,22 +371,33 @@ struct HeavenView: View {
     var body: some View {
         let rings = makeRings()
         ScrollView([.horizontal, .vertical]) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: detail != nil)) { tl in
-                let now = tl.date.timeIntervalSinceReferenceDate
+            // 逐帧只改位置与少数几个数：星空与轨道是静态画布，不再每帧重画；每一重天的玻璃放进一个容器，一次取样
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: detail != nil || reduceMotion)) { tl in
+                let now = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400)
                 ZStack {
-                    HeavenBackdrop(S: S, now: now, rings: rings.count)
+                    HeavenBackdrop(S: S, rings: rings.count)
+                    HeavenRays(S: S)
+                        .rotationEffect(.radians(now * 0.03))
+                        .allowsHitTesting(false)
+                    HeavenStars(S: S, seed: 0).opacity(0.55 + 0.45 * abs(sin(now * 0.8)))
+                    HeavenStars(S: S, seed: 1).opacity(0.55 + 0.45 * abs(cos(now * 0.7)))
                     ForEach(Array(rings.enumerated()), id: \.offset) { r, ring in
                         let rad = radius(r)
                         Text(ringNames[r] + (ring.last.map { " · ≥\(fameTotal($0))" } ?? ""))
                             .font(.system(size: 10, weight: .medium, design: .serif))
                             .foregroundStyle(Color.primary.opacity(0.45))
                             .position(x: S / 2, y: S / 2 - rad - 14)
-                        ForEach(Array(ring.enumerated()), id: \.element.id) { k, t in
-                            // 每一重天以不同速度、交替方向缓缓转动
-                            let dir = r % 2 == 0 ? 1.0 : -1.0
-                            let a = Double(k) / Double(ring.count) * 2 * .pi + dir * now * 0.6 / (rad / 60) + Double(r) * 0.7
-                            soul(t, size: 56 - Double(r) * 2)
-                                .position(x: S / 2 + cos(a) * rad, y: S / 2 + sin(a) * rad)
+                        GlassEffectContainer(spacing: 2) {
+                            ZStack {
+                                ForEach(Array(ring.enumerated()), id: \.element.id) { k, t in
+                                    // 每一重天以不同速度、交替方向缓缓转动
+                                    let dir = r % 2 == 0 ? 1.0 : -1.0
+                                    let a = Double(k) / Double(ring.count) * 2 * .pi + dir * now * 0.6 / (rad / 60) + Double(r) * 0.7
+                                    soul(t, size: 56 - Double(r) * 2)
+                                        .position(x: S / 2 + cos(a) * rad, y: S / 2 + sin(a) * rad)
+                                }
+                            }
+                            .frame(width: S, height: S)
                         }
                     }
                     VStack(spacing: 2) {
@@ -422,9 +444,9 @@ struct HeavenView: View {
     }
 }
 
+/// 天堂的静态部分：中心的光与九重天轨道（只画一次）
 private struct HeavenBackdrop: View {
     let S: Double
-    let now: Double
     let rings: Int
     var body: some View {
         Canvas { ctx, size in
@@ -433,9 +455,26 @@ private struct HeavenBackdrop: View {
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - 260, y: c.y - 260, width: 520, height: 520)),
                      with: .radialGradient(Gradient(colors: [Color.white.opacity(0.95), fameGold.opacity(0.45), fameGold.opacity(0.08), .clear]),
                                            center: c, startRadius: 0, endRadius: 260))
-            // 光芒
+            // 九重天的轨道
+            for r in 0..<rings {
+                let rad = 78 + Double(r) * 43
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)),
+                           with: .color(fameGold.opacity(0.28 - Double(r) * 0.02)), lineWidth: r == 0 ? 1.2 : 0.7)
+            }
+        }
+        .frame(width: S, height: S)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 光芒：静态画一次，整体慢慢旋转
+private struct HeavenRays: View {
+    let S: Double
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: S / 2, y: S / 2)
             for k in 0..<24 {
-                let a = Double(k) / 24 * 2 * .pi + now * 0.03
+                let a = Double(k) / 24 * 2 * .pi
                 var ray = Path()
                 ray.move(to: c)
                 ray.addLine(to: CGPoint(x: c.x + cos(a - 0.03) * 440, y: c.y + sin(a - 0.03) * 440))
@@ -443,20 +482,23 @@ private struct HeavenBackdrop: View {
                 ray.closeSubpath()
                 ctx.fill(ray, with: .radialGradient(Gradient(colors: [fameGold.opacity(0.10), .clear]), center: c, startRadius: 40, endRadius: 440))
             }
-            // 九重天的轨道
-            for r in 0..<rings {
-                let rad = 78 + Double(r) * 43
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)),
-                           with: .color(fameGold.opacity(0.28 - Double(r) * 0.02)), lineWidth: r == 0 ? 1.2 : 0.7)
-            }
-            // 星辰
-            for i in 0..<140 {
+        }
+        .frame(width: S, height: S)
+    }
+}
+
+/// 星辰：两层静态画布，各自整体明暗交替，看起来在闪烁
+private struct HeavenStars: View {
+    let S: Double
+    let seed: Int
+    var body: some View {
+        Canvas { ctx, size in
+            for i in stride(from: seed, to: 140, by: 2) {
                 let fi = Double(i)
                 let x = fract(sin(fi * 12.9898) * 43758.5453) * S
                 let y = fract(sin(fi * 78.233) * 12345.678) * S
-                let tw = 0.3 + 0.7 * abs(sin(now * 0.8 + fi))
                 let r = 0.6 + fract(fi * 0.37) * 1.2
-                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(fameGold.opacity(0.35 * tw)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(fameGold.opacity(0.3)))
             }
         }
         .frame(width: S, height: S)
@@ -469,6 +511,7 @@ private struct HeavenBackdrop: View {
 struct TempleView: View {
     @State private var detail: Thinker?
     @State private var lit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -523,8 +566,10 @@ struct TempleView: View {
             .padding(.horizontal, 16)
             Rectangle().fill(fameGold.opacity(0.25)).frame(height: 8).padding(.horizontal, 16)
             ScrollView(.horizontal) {
-                HStack(alignment: .bottom, spacing: 10) {
-                    ForEach(people) { t in column(t) }
+                GlassEffectContainer(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 10) {
+                        ForEach(Array(people.enumerated()), id: \.element.id) { k, t in column(t, order: k) }
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 6)
@@ -539,10 +584,12 @@ struct TempleView: View {
         }
     }
 
-    private func column(_ t: Thinker) -> some View {
+    private func column(_ t: Thinker, order k: Int) -> some View {
         let s = fameTotal(t)
         let tier = FameTier(s)
-        let h = 90 + Double(max(0, s - 30)) * 2.1
+        // 柱子按分数升起：入场时从柱础长到自己的高度，高分在前
+        let full = 90 + Double(max(0, s - 30)) * 2.1
+        let h = lit || reduceMotion ? full : 24
         let name = shortName(t).replacingOccurrences(of: "·", with: "")
         return Button { detail = t } label: {
             VStack(spacing: 0) {
@@ -572,6 +619,7 @@ struct TempleView: View {
                     }
                 }
                 .frame(width: 36, height: h)
+                .clipShape(.rect(cornerRadius: 6))
                 .glassEffect(Glass.regular.tint(tier.color.opacity(0.35)), in: .rect(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(LinearGradient(colors: tier.sheen, startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
                 // 柱础
@@ -580,6 +628,7 @@ struct TempleView: View {
             .foregroundStyle(Color.primary)
         }
         .buttonStyle(.plain)
+        .animation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.2).delay(0.25 + Double(min(k, 14)) * 0.05), value: lit)
     }
 }
 
