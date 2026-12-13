@@ -485,6 +485,13 @@ private struct ReaderContent: View {
                 #if DEBUG
                 // 截图用：`-openAntinomy` 打开二律背反对照
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openAntinomy") { sheet = .antinomy }
+                // 截图用：`-openComments` 时等对照、术语、注疏都加载完，再把那一段的段尾（注疏）滚进屏幕
+                if ReaderView.debugOpenComments, let q = query, let hit = firstMatch(q) {
+                    Task {
+                        try? await Task.sleep(for: .seconds(4))
+                        proxy.scrollTo(hit, anchor: .bottom)
+                    }
+                }
                 if doc.id.hasPrefix("kant-cpr"), ProcessInfo.processInfo.arguments.contains("-openStructure") {
                     Task { try? await Task.sleep(for: .seconds(3.5)); sheet = .structure }   // 等跳到 -readerQuery 那段再打开
                 }
