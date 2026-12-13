@@ -138,6 +138,13 @@ jobs:
             run_shot "antinomy-4-done-dark" $A -readerLang original -antinomy 3 -antinomyDone -appearance dark
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
+          if [ "${{ inputs.only }}" = "terms" ]; then
+            M="-openReader kant-cpr -autoDownload -readerQueryAny -dataRef kant-terms"
+            run_shot "terms-1-en" $M -readerLang english -readerQuery "In whatsoever mode, or by whatsoever means" -appearance light
+            run_shot "terms-2-card" $M -readerLang english -readerQuery "The first pure cognition of understanding, then" -termCard 统觉 -appearance light
+            run_shot "terms-3-de-dark" $M -readerLang original -readerQuery "Auf welche Art und durch welche Mittel" -termCard 直观 -appearance dark
+            run_shot "terms-4-glossary" $M -readerLang english -openTerms -appearance light
+          fi
           if [ "${{ inputs.only }}" = "structure" ]; then
             S="-openReader kant-cpr -autoDownload -readerQueryAny -openStructure"
             run_shot "structure-1-new" $S -readerLang english -appearance light
