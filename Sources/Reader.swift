@@ -574,7 +574,7 @@ private struct ReaderContent: View {
             }
         }
         .toolbar(barHidden ? .hidden : .visible, for: .bottomBar)
-        .onChange(of: glossOn) { _, on in if !on { gloss.dismiss() } }
+        .onChange(of: glossOn) { _, on in if !on { gloss.dismiss(); gloss.lensOn = false; gloss.lens = nil } }
         .translationTask(zh.config) { session in await zh.run(session) }
         .translationTask(en.config) { session in await en.run(session) }
         .translationTask(gloss.config) { session in await gloss.run(session) }
