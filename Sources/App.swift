@@ -54,6 +54,13 @@ struct PureApp: App {
         return Int(args[i + 1])
     }()
 
+    /// 截图用：`-kantImmersive <段号>` 直接打开《纯粹理性批判》全屏沉浸模式的样板段
+    private let kantImmersiveLaunch: Int? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-kantImmersive"), i + 1 < args.count else { return nil }
+        return Int(args[i + 1])
+    }()
+
     private let animGrid: (String, Int, Int)? = {
         let args = ProcessInfo.processInfo.arguments
         func value(_ key: String) -> String? {
@@ -88,6 +95,8 @@ struct PureApp: App {
                     FormulaDemoView()
                 } else if let p = lunyuImmersiveLaunch {
                     LunyuImmersiveLaunchView(p: p)
+                } else if let p = kantImmersiveLaunch {
+                    KantImmersiveLaunchView(id: p)
                 } else if let t = translateLaunch {
                     TranslateLaunchView(textId: t.0, index: t.1)
                 } else if let s = sceneLaunch {

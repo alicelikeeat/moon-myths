@@ -382,6 +382,23 @@ jobs:
             late "ly-0-play" 4
             exit_early=1
           fi
+          if [ "$ONLY" = "kant-immersive" ]; then
+            K="-pausePlayback -appearance dark"
+            run_shot "ki-108-line1" -kantImmersive 108 -kiLine 1 $K
+            run_shot "ki-108-line2" -kantImmersive 108 -kiLine 2 $K
+            run_shot "ki-148-line2" -kantImmersive 148 -kiLine 2 $K
+            run_shot "ki-148-tap" -kantImmersive 148 -kiLine 0 -kiTap analytical $K
+            run_shot "ki-186-line1" -kantImmersive 186 -kiLine 1 $K
+            run_shot "ki-186-tap" -kantImmersive 186 -kiLine 0 -kiTap intuition $K
+            run_shot "ki-186-de" -kantImmersive 186 -kiLine 2 -kiLang de $K
+            run_shot "ki-304-line1" -kantImmersive 304 -kiLine 1 $K
+            run_shot "ki-304-line0" -kantImmersive 304 $K
+            run_shot "ki-789-line0" -kantImmersive 789 $K
+            run_shot "ki-789-line2" -kantImmersive 789 -kiLine 2 $K
+            run_shot "ki-108-play" -kantImmersive 108 -appearance dark
+            late "ki-108-play" 4
+            exit_early=1
+          fi
           if [ "$ONLY" = "editions" ]; then
             for b in kant-cpr lunyu discourse tractatus; do run_shot "ed-$b" -openBook $b -appearance light; sleep 6; xcrun simctl io "$UDID" screenshot "shots/ed-$b-late.png"; done
             exit_early=1
