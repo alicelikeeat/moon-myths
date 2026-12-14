@@ -164,7 +164,7 @@ struct LunyuImmersiveView: View {
     // MARK: 字幕板
 
     private var captionPlate: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             HStack {
                 Text("\(chapter.book) · \(chapter.no)").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
@@ -177,7 +177,7 @@ struct LunyuImmersiveView: View {
             }
             FlowLayout(spacing: 0, lineSpacing: 2) {
                 ForEach(lyTokens(current.lead, chapter.glosses, offset: 0)) { tk in token(tk, lead: true) }
-                if !current.lead.isEmpty { Text("：").font(.system(size: 24, design: .serif)).foregroundStyle(gold) }
+                if !current.lead.isEmpty { Text("：").font(.system(size: 20, design: .serif)).foregroundStyle(gold) }
                 ForEach(lyTokens(current.text, chapter.glosses, offset: 1000)) { tk in token(tk, lead: false) }
             }
             .id("\(chapter.p)-\(line)")
@@ -205,7 +205,7 @@ struct LunyuImmersiveView: View {
             .buttonStyle(.glass)
             Text("点任意一个字，看读音、《说文》和注解").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
+        .padding(.horizontal, 12).padding(.vertical, 12)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
@@ -222,7 +222,7 @@ struct LunyuImmersiveView: View {
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(gold)
                         Text(String(ch))
-                            .font(.system(size: lead ? 20 : 25, weight: lead ? .semibold : .regular, design: .serif))
+                            .font(.system(size: lead ? 18 : 22, weight: lead ? .semibold : .regular, design: .serif))
                             .foregroundStyle(lead ? gold : .primary)
                     }
                 }
@@ -255,8 +255,9 @@ struct LunyuImmersiveView: View {
                     }
                 }
                 Spacer()
-                Button { LyVoice.shared.say(g.word) } label: { Label("听读音", systemImage: "speaker.wave.2.fill").font(.caption) }
+                Button { LyVoice.shared.say(g.word) } label: { Image(systemName: "speaker.wave.2.fill").font(.caption).frame(width: 28, height: 28) }
                     .buttonStyle(.glass)
+                    .accessibilityLabel("听读音")
                 Button { withAnimation(.smooth) { card = nil } } label: { Image(systemName: "xmark").font(.caption.weight(.bold)).frame(width: 28, height: 28) }
                     .buttonStyle(.glass)
                     .accessibilityLabel("关闭字卡")
@@ -347,17 +348,30 @@ struct LunyuImmersiveView: View {
         switch chapter.feature {
         case .swallow:
             if focus == "swallow" {
-                chip("習：數飛也 · 小鸟一次次练飞").position(fit.point(CGPoint(x: 150, y: 400)))
+                chip("習：數飛也 · 小鸟一次次练飞").position(fit.point(CGPoint(x: 150, y: 268)))
             } else if focus == "friends" {
                 chip("朋：同门、志同道合").position(fit.point(CGPoint(x: 110, y: 470)))
             }
         case .rings(let labels):
-            ForEach(labels.indices, id: \.self) { i in
-                let rx: CGFloat = [64, 112, 160][min(i, 2)]
-                let on = focus == "rings" || focus == "ring\(i)"
-                chip(labels[i], on: on)
-                    .opacity(on ? 1 : 0.0)
-                    .position(fit.point(CGPoint(x: 196 + rx * 0.62, y: 556 - rx * 0.42 * 0.8 - 12)))
+            // 推己及人：三句话由内到外，对应场景里由近到远的三圈光
+            if focus == "rings" || focus?.hasPrefix("ring") == true {
+                VStack(spacing: 6) {
+                    Spacer().frame(height: size.height * 0.15)
+                    HStack(spacing: 6) {
+                        ForEach(labels.indices, id: \.self) { i in
+                            VStack(spacing: 1) {
+                                Text(labels[i]).font(.system(size: 15, weight: .semibold, design: .serif))
+                                Text(["内圈 · 老人", "中圈 · 朋友", "外圈 · 年轻人"][min(i, 2)]).font(.system(size: 10)).foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .glassEffect(.regular.tint(gold.opacity(focus == "ring\(i)" || focus == "rings" ? 0.25 : 0)), in: .rect(cornerRadius: 14))
+                        }
+                    }
+                    Text("推己及人：由近及远").font(.caption2).foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
             }
         case .ripples:
             if focus == "ripples" || focus == "flow" {

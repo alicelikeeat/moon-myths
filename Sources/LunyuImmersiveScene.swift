@@ -12,11 +12,13 @@ struct LyFit {
     let scale: CGFloat
     let ox: CGFloat
     let oy: CGFloat
+    /// 整幅场景往上提一点：下面三成是字幕板，人物和地面要露在字幕板上方
+    static let lift: CGFloat = 96
     init(_ size: CGSize, margin: CGFloat = 14) {
         let s = max((size.width + margin * 2) / lyRef.width, (size.height + margin * 2) / lyRef.height)
         scale = s
         ox = (size.width - lyRef.width * s) / 2
-        oy = (size.height - lyRef.height * s) / 2
+        oy = (size.height - lyRef.height * s) / 2 - LyFit.lift * s
     }
     func point(_ p: CGPoint) -> CGPoint { CGPoint(x: ox + p.x * scale, y: oy + p.y * scale) }
     func apply(_ c: inout GraphicsContext) { c.translateBy(x: ox, y: oy); c.scaleBy(x: scale, y: scale) }
@@ -242,7 +244,7 @@ struct LyScenePainter {
         roof(&c, 56, 94, 460, 7, hx("8E8478"), tile: .white.opacity(0.2))
         band(&c, 492, 512, .white, 0.5)
         // 地面
-        vgrad(&c, CGRect(x: -20, y: 503, width: 433, height: 370), [(0, hx("EDE5D4")), (0.4, hx("E3D6BC")), (1, hx("CDBB98"))])
+        vgrad(&c, CGRect(x: -20, y: 503, width: 433, height: 500), [(0, hx("EDE5D4")), (0.4, hx("E3D6BC")), (1, hx("CDBB98"))])
         // 草地与小花
         tufts(&c, 70, CGRect(x: -10, y: 512, width: 413, height: 70), hx("9CAF84", 0.8), seed: 7, hmin: 2, hmax: 6, width: 0.5)
         tufts(&c, 40, CGRect(x: -10, y: 600, width: 413, height: 120), hx("8FA67A", 0.85), seed: 8, hmin: 5, hmax: 11)
@@ -346,7 +348,7 @@ struct LyScenePainter {
         let n = 50
         func path(_ i: Double) -> CGPoint {
             let k = i * 0.13
-            return CGPoint(x: 130 + cos(k) * 78 + k * 4, y: 470 + sin(k) * 30 - k * 5)
+            return CGPoint(x: 130 + cos(k) * 78 + k * 4, y: 340 + sin(k) * 30 - k * 3)
         }
         if active {
             let head = (t * 9).truncatingRemainder(dividingBy: Double(n))
@@ -449,7 +451,7 @@ struct LyScenePainter {
         c.fill(Path(roundedRect: CGRect(x: 332, y: 538, width: 16, height: 12), cornerRadius: 3), with: .color(hx("6E5638")))
         c.fill(Path(CGRect(x: 330, y: 536, width: 20, height: 3)), with: .color(hx("8A6E48")))
         // 地面：木板与窗光
-        vgrad(&c, CGRect(x: -20, y: 556, width: 433, height: 320), [(0, hx("5A3E30")), (1, hx("241A18"))])
+        vgrad(&c, CGRect(x: -20, y: 556, width: 433, height: 450), [(0, hx("5A3E30")), (1, hx("241A18"))])
         for i in 0..<9 {
             let x = CGFloat(i) * 60 - 40
             var l = Path(); l.move(to: CGPoint(x: 196 + (x - 196) * 0.6, y: 558)); l.addLine(to: CGPoint(x: 196 + (x - 196) * 2.2, y: 860))
@@ -536,10 +538,10 @@ struct LyScenePainter {
             c.fill(ell(x, y, 0.35, 0.35), with: .color(.white.opacity(Double(rnd.r(0.2, 0.6)))))
         }
         // 月与月晕、薄云
-        glow(&c, 314, 150, 90, hx("DDE6FF"), 0.32)
-        c.fill(ell(314, 150, 16, 16), with: .color(hx("F4F1E6")))
-        c.fill(ell(322, 145, 15.5, 15.5), with: .color(hx("17244B")))
-        cloud(&c, 270, 196, 150, 16, body: hx("2C3D6C", 0.8), rim: hx("C8D2F0", 0.5), seed: 9)
+        glow(&c, 314, 200, 90, hx("DDE6FF"), 0.32)
+        c.fill(ell(314, 200, 16, 16), with: .color(hx("F4F1E6")))
+        c.fill(ell(322, 195, 15.5, 15.5), with: .color(hx("1E2D58")))
+        cloud(&c, 270, 246, 150, 16, body: hx("2C3D6C", 0.8), rim: hx("C8D2F0", 0.5), seed: 9)
         // 远处屋脊、檐下灯窗
         let wallC = hx("1E2747")
         c.fill(Path(CGRect(x: -20, y: 470, width: 433, height: 54)), with: .color(wallC))
@@ -561,7 +563,7 @@ struct LyScenePainter {
             }
         }
         // 庭院地面：方砖透视
-        vgrad(&c, CGRect(x: -20, y: 520, width: 433, height: 352), [(0, hx("3A4672")), (1, hx("1A2140"))])
+        vgrad(&c, CGRect(x: -20, y: 520, width: 433, height: 480), [(0, hx("3A4672")), (1, hx("1A2140"))])
         for i in 0..<12 {
             let k = CGFloat(i) / 11
             let y = 522 + pow(k, 1.7) * 330
@@ -649,7 +651,7 @@ struct LyScenePainter {
         }
         ridge(&c, y: 462, waves: [(70, 4), (19, 2)], seed: 23, color: hx("5E5279"), bottom: 470)
         // 河面
-        vgrad(&c, CGRect(x: -20, y: 468, width: 433, height: 404), [(0, hx("EAB89A")), (0.16, hx("C99A97")), (0.5, hx("5C5E8C")), (1, hx("262B52"))])
+        vgrad(&c, CGRect(x: -20, y: 468, width: 433, height: 530), [(0, hx("EAB89A")), (0.16, hx("C99A97")), (0.5, hx("5C5E8C")), (1, hx("262B52"))])
         // 山的倒影
         var refl = c
         refl.opacity = 0.35
@@ -721,7 +723,7 @@ struct LyScenePainter {
         bank.move(to: CGPoint(x: -20, y: 612))
         var x: CGFloat = -20
         while x <= 214 { bank.addLine(to: CGPoint(x: x, y: 612 + pow(max(0, x) / 190, 2) * 62 + 3 * sin(x / 9))); x += 4 }
-        bank.addLine(to: CGPoint(x: 230, y: 880)); bank.addLine(to: CGPoint(x: -20, y: 880)); bank.closeSubpath()
+        bank.addLine(to: CGPoint(x: 230, y: 1000)); bank.addLine(to: CGPoint(x: -20, y: 1000)); bank.closeSubpath()
         c.fill(bank, with: .color(hx("2E2945")))
         var rim = Path()
         x = -20
@@ -765,7 +767,7 @@ struct LyScenePainter {
         }
         ridge(&c, y: 458, waves: [(80, 6), (19, 3)], seed: 43, color: hx("3E3A44"), bottom: 480)
         // 干裂的土地
-        vgrad(&c, CGRect(x: -20, y: 470, width: 433, height: 402), [(0, hx("62564B")), (0.5, hx("483F38")), (1, hx("221E1D"))])
+        vgrad(&c, CGRect(x: -20, y: 470, width: 433, height: 530), [(0, hx("62564B")), (0.5, hx("483F38")), (1, hx("221E1D"))])
         var rnd = LyRand(44)
         for _ in 0..<26 {
             var p = Path()

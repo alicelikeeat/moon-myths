@@ -251,8 +251,8 @@ let lunyuImmersiveChapters: [LyChapter] = [
         figures: [
             LyFigure(name: "弟子甲", robe: hex("6E7468"), trim: hex("3A3E36"), sit: true, x: 222, foot: 534, h: 80, dim: true),
             LyFigure(name: "弟子乙", robe: hex("7A6A5C"), trim: hex("3E342C"), sit: true, face: -1, x: 268, foot: 530, h: 74, dim: true),
-            LyFigure(name: "子路", robe: LyCast.zilu.robe, trim: LyCast.zilu.trim, pose: .speak, x: 96, foot: 690, h: 150, band: LyCast.hair),
-            LyFigure(name: "孔子", robe: LyCast.kongzi.robe, trim: LyCast.kongzi.trim, beard: true, crown: true, sit: true, face: -1, x: 292, foot: 690, h: 150, qin: true)
+            LyFigure(name: "子路", robe: LyCast.zilu.robe, trim: LyCast.zilu.trim, pose: .speak, x: 96, foot: 640, h: 150, band: LyCast.hair),
+            LyFigure(name: "孔子", robe: LyCast.kongzi.robe, trim: LyCast.kongzi.trim, beard: true, crown: true, sit: true, face: -1, x: 292, foot: 640, h: 150, qin: true)
         ],
         feature: .contrast,
         debate: LyDebate(question: "「君子固窮」怎么讲？", views: [
