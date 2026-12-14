@@ -390,7 +390,9 @@ jobs:
             run_shot "ki-148-tap" -kantImmersive 148 -kiLine 0 -kiTap analytical $K
             run_shot "ki-186-line1" -kantImmersive 186 -kiLine 1 $K
             run_shot "ki-186-tap" -kantImmersive 186 -kiLine 0 -kiTap intuition $K
-            run_shot "ki-186-de" -kantImmersive 186 -kiLine 2 -kiLang de $K
+            run_shot "ki-186-de" -kantImmersive 186 -kiLine 2 -kiGerman $K
+            run_shot "ki-108-de" -kantImmersive 108 -kiLine 1 -kiGerman $K
+            run_shot "ki-186-en" -kantImmersive 186 -kiLine 2 $K
             run_shot "ki-304-line1" -kantImmersive 304 -kiLine 1 $K
             run_shot "ki-304-line0" -kantImmersive 304 $K
             run_shot "ki-789-line0" -kantImmersive 789 $K

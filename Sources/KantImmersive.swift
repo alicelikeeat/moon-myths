@@ -635,7 +635,7 @@ func immersiveSafeInsets(_ geo: GeometryProxy) -> EdgeInsets {
                       bottom: max(geo.safeAreaInsets.bottom, w.bottom), trailing: 0)
 }
 
-/// 截图与外部入口：`-kantImmersive <段号>`，可加 `-kiLine n`、`-kiTap 术语`、`-kiLang de`、`-pausePlayback`
+/// 截图与外部入口：`-kantImmersive <段号>`，可加 `-kiLine n`、`-kiTap 术语`、`-kiGerman`、`-pausePlayback`
 struct KantImmersiveLaunchView: View {
     let id: Int
     var body: some View {
@@ -645,6 +645,6 @@ struct KantImmersiveLaunchView: View {
             return args[i + 1]
         }
         return KantImmersiveView(id: id, line: Int(value("-kiLine") ?? "0") ?? 0, tap: value("-kiTap"),
-                                 lang: value("-kiLang") ?? "en", paused: args.contains("-pausePlayback"), close: {})
+                                 lang: args.contains("-kiGerman") ? "de" : "en", paused: args.contains("-pausePlayback"), close: {})
     }
 }
