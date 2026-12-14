@@ -115,6 +115,9 @@ struct PlayerPage: View {
     private var discussTarget: DiscussionTarget {
         DiscussionTarget(textId: supremeBooks[book.id] ?? book.id, text: text, title: "\(book.title) · \(chapter)")
     }
+    /// 《论语》样板章：沉浸按钮打开全屏沉浸模式
+    @State private var lunyuFull = false
+    private var lunyuImmersiveP: Int? { book.id == "lunyu" && lunyuImmersiveChapter(item.p) != nil ? item.p : nil }
     @State private var notes: [(String, String)] = []
     @State private var notesInfo: [String: String] = [:]
     @Namespace private var ns
@@ -321,12 +324,15 @@ struct PlayerPage: View {
             .accessibilityLabel(textOnly ? "动画版" : "纯文字版")
             .accessibilityIdentifier("player.textOnly")
             if !textOnly {
-                Button { immersive.toggle() } label: {
+                Button { if lunyuImmersiveP != nil { lunyuFull = true } else { immersive.toggle() } } label: {
                     Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                         .font(.body.weight(.semibold)).frame(width: 36, height: 36)
                 }
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("player.immersive")
+                .fullScreenCover(isPresented: $lunyuFull) {
+                    if let p = lunyuImmersiveP { LunyuImmersiveView(p: p) { lunyuFull = false } }
+                }
             }
         }
         .padding(.horizontal, 16)

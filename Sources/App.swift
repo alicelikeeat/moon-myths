@@ -47,6 +47,13 @@ struct PureApp: App {
         return (args[i + 1], n)
     }()
 
+    /// 截图用：`-lunyuImmersive <段号>` 直接打开《论语》全屏沉浸模式的样板章
+    private let lunyuImmersiveLaunch: Int? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-lunyuImmersive"), i + 1 < args.count else { return nil }
+        return Int(args[i + 1])
+    }()
+
     private let animGrid: (String, Int, Int)? = {
         let args = ProcessInfo.processInfo.arguments
         func value(_ key: String) -> String? {
@@ -79,6 +86,8 @@ struct PureApp: App {
             Group {
                 if ProcessInfo.processInfo.arguments.contains("-formulaDemo") {
                     FormulaDemoView()
+                } else if let p = lunyuImmersiveLaunch {
+                    LunyuImmersiveLaunchView(p: p)
                 } else if let t = translateLaunch {
                     TranslateLaunchView(textId: t.0, index: t.1)
                 } else if let s = sceneLaunch {
