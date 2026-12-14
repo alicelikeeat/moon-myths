@@ -8,6 +8,7 @@ struct GlassSettingsSection: View {
     @AppStorage("glassFX.tilt") private var tilt = true
     @AppStorage("glassFX.lens") private var lens = true
     @AppStorage("glassFX.flow") private var flow = true
+    @AppStorage("glassFX.ripple") private var ripple = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -53,6 +54,8 @@ struct GlassSettingsSection: View {
                   note: "朱熹的“格物致知”：逐字翻译时开一块玻璃放大镜，镜下的字放大细看，松手处的字给出字义"),
             FXRow(id: "flow", on: $flow, title: "流动色调", icon: "water.waves",
                   note: "赫拉克利特的“万物流变”与“上善若水”：书库卡片的玻璃下，颜色像水一样缓缓流动"),
+            FXRow(id: "ripple", on: $ripple, title: "感通涟漪", icon: "dot.radiowaves.left.and.right",
+                  note: "《易传》的“感而遂通”：点一下段落动画，水波从指尖泛开，经过的概念随之亮起"),
         ]
     }
 
