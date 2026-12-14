@@ -41,6 +41,9 @@ jobs:
           mkdir -p Bundled; test -f build/Build/Products/Debug-iphonesimulator/Pure.app/Pure
 
       - name: Capture screenshots
+        # 脚本很长：分组名走环境变量，不在脚本里写表达式（GitHub 对含表达式的脚本有 21000 字的上限）
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
@@ -56,13 +59,13 @@ jobs:
             sleep 7
             xcrun simctl io "$UDID" screenshot "shots/$name.png"; }
           late() { sleep "${2:-5}"; xcrun simctl io "$UDID" screenshot "shots/$1-late.png"; }
-          if [ "${{ inputs.only }}" = "formula" ]; then
+          if [ "$ONLY" = "formula" ]; then
             xcrun simctl terminate "$UDID" com.alicelikeeat.purephilosophy || true
             xcrun simctl launch "$UDID" com.alicelikeeat.purephilosophy -formulaDemo -appearance light
             for s in 3 6 10 16 30 40; do sleep 2; xcrun simctl io "$UDID" screenshot "shots/formula-$s.png"; done
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "home" ]; then
+          if [ "$ONLY" = "home" ]; then
             run_shot "home-light" -appearance light; sleep 2; xcrun simctl io "$UDID" screenshot shots/home-light-late.png
             run_shot "home-dark" -appearance dark
             for st in pyramid table heaven temple; do run_shot "home-$st" -homeStyle $st -appearance light; done
@@ -77,7 +80,7 @@ jobs:
             run_shot "home3d-heaven-ring" -homeStyle heaven -home3D YES -stageGroup 2 -appearance light; sleep 5; xcrun simctl io "$UDID" screenshot shots/home3d-heaven-ring-late.png
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "3d" ]; then
+          if [ "$ONLY" = "3d" ]; then
             for c in 1 2 6; do run_shot "3d-kant-$c" -book kant-cpr -startChapter $c -anim3D YES -appearance light; done
             run_shot "3d-hegel-3" -book hegel-phen -startChapter 3 -anim3D YES -appearance light
             run_shot "3d-ddj" -book daodejing -startChapter 0 -anim3D YES -appearance light
@@ -88,7 +91,7 @@ jobs:
             run_shot "3d-supreme-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "translate" ]; then
+          if [ "$ONLY" = "translate" ]; then
             for l in en zh de fr; do
               run_shot "translate-lunyu-0-$l" -openTranslate lunyu-zh 0 -glossTarget $l -appearance light
               sleep 5; xcrun simctl io "$UDID" screenshot "shots/translate-lunyu-0-$l-late.png"
@@ -100,7 +103,7 @@ jobs:
             sleep 6; xcrun simctl io "$UDID" screenshot "shots/reader-lunyu-all-late.png"
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "glassfx" ]; then
+          if [ "$ONLY" = "glassfx" ]; then
             # 玻璃模块：设置页、四种动态风格、总开关关闭
             run_shot "gfx-settings" -openSettings -appearance light; sleep 2; xcrun simctl io "$UDID" screenshot shots/gfx-settings-late.png
             run_shot "gfx-settings-dark" -openSettings -appearance dark
@@ -117,7 +120,7 @@ jobs:
             sleep 8; xcrun simctl io "$UDID" screenshot shots/gfx-dialectic-off-late.png
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "glass" ]; then
+          if [ "$ONLY" = "glass" ]; then
             for i in 0 1 60 200; do
               run_shot "glass-lunyu-$i" -openScene lunyu-zh $i -appearance light
               sleep 6; xcrun simctl io "$UDID" screenshot "shots/glass-lunyu-$i-late.png"
@@ -128,7 +131,7 @@ jobs:
             sleep 5; xcrun simctl io "$UDID" screenshot "shots/glass-kant-0-late.png"
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "keys" ]; then
+          if [ "$ONLY" = "keys" ]; then
             K="-keysRef key-chars"
             run_shot "keys-lunyu-0-paused" -openScene lunyu-zh 22 -pausePlayback $K -appearance light
             run_shot "keys-lunyu-0" -openScene lunyu-zh 22 $K -appearance light
@@ -140,7 +143,7 @@ jobs:
             run_shot "keys-kant-0" -openScene kant-cpr-en 0 $K -appearance light
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "concepts" ]; then
+          if [ "$ONLY" = "concepts" ]; then
             C="-keysRef concept-map -conceptsRef concept-map -pausePlayback -scrollBottom"
             run_shot "concepts-lunyu-0-first" -openScene lunyu-zh 22 $C -appearance light
             run_shot "concepts-lunyu-0" -openScene lunyu-zh 22 $C -conceptSeed 120 -appearance light
@@ -149,7 +152,7 @@ jobs:
             run_shot "concepts-kant-0" -openScene kant-cpr-en 0 $C -appearance light
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "antinomy" ]; then
+          if [ "$ONLY" = "antinomy" ]; then
             A="-openReader kant-cpr -autoDownload -openAntinomy"
             run_shot "antinomy-1-playing" $A -readerLang english -antinomy 0 -appearance light
             late "antinomy-1-playing"
@@ -158,7 +161,7 @@ jobs:
             late "antinomy-4-done-dark"
             run_shot "antinomy-2-done-de" $A -readerLang original -antinomy 1 -antinomyDone -appearance light
           fi
-          if [ "${{ inputs.only }}" = "kszh-preview" ]; then
+          if [ "$ONLY" = "kszh-preview" ]; then
             R="-openReader kant-cpr -autoDownload -dataRef kant-commentary-zh"
             run_shot "kszh-p1-en-copernicus" $R -readerLang english -commentPreview 108 -appearance light
             late "kszh-p1-en-copernicus" 6
@@ -167,7 +170,7 @@ jobs:
             run_shot "kszh-p3-en-space" $R -readerLang english -commentPreview 178 -appearance light
             late "kszh-p3-en-space" 6
           fi
-          if [ "${{ inputs.only }}" = "kant-fix" ]; then
+          if [ "$ONLY" = "kant-fix" ]; then
             R="-openReader kant-cpr -autoDownload -readerQueryAny -alignRef kant-commentary-zh -dataRef kant-commentary-zh"
             run_shot "structure-1-new" $R -openStructure -readerLang english -appearance light
             late "structure-1-new" 9
@@ -182,7 +185,7 @@ jobs:
             run_shot "kszh-3-en-space" $R -openComments -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
             late "kszh-3-en-space" 9
           fi
-          if [ "${{ inputs.only }}" = "kant-all" ]; then
+          if [ "$ONLY" = "kant-all" ]; then
             R="-openReader kant-cpr -autoDownload -readerQueryAny -alignRef kant-commentary-zh -dataRef kant-commentary-zh"
             run_shot "parallel-en-sensibility" $R -readerLang english -readerQuery "We apply the term sensibility" -appearance light
             run_shot "parallel-de-orig" $R -readerLang original -readerQuery "Ich sollte meinen, die Beispiele" -appearance light
@@ -211,7 +214,7 @@ jobs:
             run_shot "kszh-3-en-space" $R -openComments -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
             late "kszh-3-en-space" 9
           fi
-          if [ "${{ inputs.only }}" = "commentary-zh" ]; then
+          if [ "$ONLY" = "commentary-zh" ]; then
             G="-openReader kant-cpr -autoDownload -readerQueryAny -openComments -dataRef kant-commentary-zh"
             run_shot "kszh-1-en-copernicus" $G -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
             late "kszh-1-en-copernicus" 9
@@ -220,20 +223,20 @@ jobs:
             run_shot "kszh-3-en-space" $G -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
             late "kszh-3-en-space" 9
           fi
-          if [ "${{ inputs.only }}" = "plain" ]; then
+          if [ "$ONLY" = "plain" ]; then
             G="-openReader kant-cpr -autoDownload -readerQueryAny -dataRef kant-plain"
             run_shot "plain-1-en-copernicus" $G -readerLang english -readerQuery "It appears to me that the examples of mathematics" -appearance light
             run_shot "plain-2-de-dark" $G -readerLang original -readerQuery "Daß alle unsere Erkenntnis mit der Erfahrung" -appearance dark
             run_shot "plain-3-en-space" $G -readerLang english -readerQuery "Space is not a conception which has been derived" -appearance light
           fi
-          if [ "${{ inputs.only }}" = "terms" ]; then
+          if [ "$ONLY" = "terms" ]; then
             M="-openReader kant-cpr -autoDownload -readerQueryAny -dataRef kant-terms"
             run_shot "terms-1-en" $M -readerLang english -readerQuery "In whatsoever mode, or by whatsoever means" -appearance light
             run_shot "terms-2-card" $M -readerLang english -readerQuery "The first pure cognition of understanding, then" -termCard 统觉 -appearance light
             run_shot "terms-3-de-dark" $M -readerLang original -readerQuery "Auf welche Art und durch welche Mittel" -termCard 直观 -appearance dark
             run_shot "terms-4-glossary" $M -readerLang english -openTerms -appearance light
           fi
-          if [ "${{ inputs.only }}" = "structure" ]; then
+          if [ "$ONLY" = "structure" ]; then
             S="-openReader kant-cpr -autoDownload -readerQueryAny -openStructure"
             run_shot "structure-1-new" $S -readerLang english -appearance light
             late "structure-1-new" 9
@@ -243,14 +246,14 @@ jobs:
             late "structure-3-late" 9
             run_shot "structure-4-de-dark" $S -readerLang original -readerQuery "Wir haben zwei Ausdrücke: Welt und Natur" -appearance dark
           fi
-          if [ "${{ inputs.only }}" = "parallel" ]; then
+          if [ "$ONLY" = "parallel" ]; then
             P="-openReader kant-cpr -autoDownload -alignRef kant-parallel -readerQueryAny"
             run_shot "parallel-en-sensibility" $P -readerLang english -readerQuery "We apply the term sensibility" -appearance light
             run_shot "parallel-en-copernicus-dark" $P -readerLang english -readerQuery "It appears to me that the examples" -appearance dark
             run_shot "parallel-de-all" $P -readerLang all -readerQuery "Wollen wir die Rezeptivität" -appearance light
             run_shot "parallel-de-orig" $P -readerLang original -readerQuery "Ich sollte meinen, die Beispiele" -appearance light
           fi
-          if [ "${{ inputs.only }}" = "kantmap" ]; then
+          if [ "$ONLY" = "kantmap" ]; then
             C="-conceptsRef kant-concept-map -pausePlayback -scrollBottom"
             run_shot "kantmap-en-86-first" -openScene kant-cpr-en 86 $C -appearance light
             run_shot "kantmap-en-222-seeded" -openScene kant-cpr-en 222 $C -conceptSeed 400 -appearance light
@@ -259,7 +262,7 @@ jobs:
             run_shot "kantmap-lunyu-22" -openScene lunyu-zh 22 $C -conceptSeed 120 -appearance light
             run_shot "kantmap-other-en" -openScene groundwork-en 0 $C -appearance light
           fi
-          if [ "${{ inputs.only }}" = "baihua" ]; then
+          if [ "$ONLY" = "baihua" ]; then
             K="-keysRef gloss-baihua -pausePlayback"
             run_shot "baihua-keys-0" -openScene lunyu-zh 22 $K -appearance light
             run_shot "baihua-keys-16-dark" -openScene lunyu-zh 38 $K -appearance dark
@@ -270,7 +273,7 @@ jobs:
             run_shot "baihua-dict-16-beichen" $D -readerQuery 為政以德 -glossTap 16 北辰 -appearance dark
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "dict" ]; then
+          if [ "$ONLY" = "dict" ]; then
             D="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
             run_shot "dict-lunyu-0-warm" $D -appearance light
             run_shot "dict-lunyu-0-xi" $D -readerQuery 學而時習之 -glossTap 0 習 -appearance light
@@ -280,7 +283,7 @@ jobs:
             run_shot "dict-ddj" -openReader daodejing -autoDownload -readerLang original -gloss -appearance light
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "anim" ]; then
+          if [ "$ONLY" = "anim" ]; then
             for c in 0 1 2; do run_shot "anim-kant-$c" -book kant-cpr -startChapter $c -anim3D NO -appearance light; done
             run_shot "anim-kant-3d" -book kant-cpr -startChapter 0 -anim3D YES -appearance light
             run_shot "anim-lunyu-3d" -book lunyu -startChapter 0 -anim3D YES -appearance light
@@ -290,7 +293,7 @@ jobs:
             run_shot "anim-grid-jihe" -animGrid jihe-zh -animPage 1 -animBeat 4 -anim3D NO -appearance dark
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "math" ]; then
+          if [ "$ONLY" = "math" ]; then
             for b in 0 1 2 3 4; do run_shot "jihe-b$b" -animGrid jihe-zh -animPage 0 -animBeat $b -appearance light; done
             for b in 0 1 2 3 4; do run_shot "jz-b$b" -animGrid jiuzhang-zh -animPage 0 -animBeat $b -appearance light; done
             for p in 2 3 4 5; do run_shot "jihe-p$p" -animGrid jihe-zh -animPage $p -animBeat 4 -appearance light; done
@@ -301,7 +304,7 @@ jobs:
             run_shot "timeline" -openTimeline -appearance light
             exit_early=1
           fi
-          if [ "${{ inputs.only }}" = "editions" ]; then
+          if [ "$ONLY" = "editions" ]; then
             for b in kant-cpr lunyu discourse tractatus; do run_shot "ed-$b" -openBook $b -appearance light; sleep 6; xcrun simctl io "$UDID" screenshot "shots/ed-$b-late.png"; done
             exit_early=1
           fi
