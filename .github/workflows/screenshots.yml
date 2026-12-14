@@ -300,6 +300,7 @@ jobs:
           if [ "$ONLY" = "allmaps" ]; then
             C="-conceptsRef all-concept-maps -pausePlayback -scrollBottom"
             run_shot "allmaps-mengzi-5" -openScene mengzi-zh 5 $C -conceptSeed 300 -appearance light
+            run_shot "allmaps-mengzi-0" -openScene mengzi-zh 0 $C -conceptSeed 300 -appearance light
             run_shot "allmaps-ddj-7-dark" -openScene daodejing-zh 7 $C -conceptSeed 40 -appearance dark
             run_shot "allmaps-republic-3" -openScene republic-en 3 $C -conceptSeed 1500 -appearance light
             run_shot "allmaps-tractatus-10" -openScene tractatus-de 10 $C -conceptSeed 200 -appearance light

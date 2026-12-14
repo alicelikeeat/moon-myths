@@ -92,14 +92,17 @@ final class ConceptStore {
         return await Task.detached { await Mirror.shared.fetch(path) }.value
     }
 
-    /// 这一段属于哪本有星图的书，以及这段涉及的概念。
+    /// 这一段属于哪本有星图的书，以及这段涉及的概念（知道全文 id 时，这段没讲到核心概念就是空的）。
     /// 知道全文 id 时只查那一本；不知道时按语言查（不会为别的书下载数据）。
     func lookup(text: String, textId: String? = nil, lang: String) async -> (doc: ConceptDoc, here: [String], fp: String)? {
         let candidates = textId.map { [$0] } ?? Self.books.filter { $0.hasSuffix("-" + lang) }
         guard !candidates.isEmpty else { return nil }
         let fp = Nostr.fingerprint(text)
         for id in candidates {
-            if let d = await load(id), let tags = d.items[fp], !tags.isEmpty { return (d, tags, fp) }
+            guard let d = await load(id) else { continue }
+            if let tags = d.items[fp], !tags.isEmpty { return (d, tags, fp) }
+            // 知道是哪本书时，这段没讲到核心概念也照样给出整本书的星图（不点亮任何概念）
+            if textId != nil { return (d, [], fp) }
         }
         return nil
     }
