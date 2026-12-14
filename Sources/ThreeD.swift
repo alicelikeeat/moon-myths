@@ -10,8 +10,10 @@ let threeDScenes: [String: (PlaybackClock) -> AnyView] = [
     "daodejing:2": { clock in AnyView(Dao3D(clock: clock)) },
 ]
 
-private func glass(_ color: UIColor, alpha: CGFloat) -> SimpleMaterial {
-    SimpleMaterial(color: color.withAlphaComponent(alpha), roughness: 0.08, isMetallic: false)
+private func glass(_ color: UIColor, alpha: CGFloat) -> any RealityKit.Material {
+    Glass3D.material(color, opacity: Float(alpha)) {
+        SimpleMaterial(color: color.withAlphaComponent(alpha), roughness: 0.08, isMetallic: false)
+    }
 }
 
 /// 哥白尼式革命：旧模式“认识绕着对象转”，新模式“对象绕着认识转”。拖动可旋转视角。

@@ -161,7 +161,7 @@ struct RoundTable3DView: View {
                     )) { root, refs in
             let spin = Entity()
             let R: Float = 0.64
-            spin.addChild(model(.generateCylinder(height: 0.02, radius: R - 0.16), mat(.white, opacity: 0.5, rough: 0.05), at: [0, -0.01, 0]))
+            spin.addChild(model(.generateCylinder(height: 0.02, radius: R - 0.16), glassMat(.white, opacity: 0.5, rough: 0.05), at: [0, -0.01, 0]))
             spin.addChild(model(.generateCylinder(height: 0.004, radius: R - 0.155), mat(champagne3D, rough: 0.3, metal: 0.8), at: [0, -0.022, 0]))
             var pos: [String: SIMD3<Float>] = [:]
             for (i, t) in Self.order.enumerated() {
@@ -294,7 +294,7 @@ struct Heaven3DView: View {
                         groupHint: { _, r in "\(Self.names[r]) · 沿环左右拖动，松手后最近的人停在正前方" }
                     )) { root, refs in
             let sun = model(.generateSphere(radius: 0.045), mat(UIColor(red: 1, green: 0.97, blue: 0.88, alpha: 1), glow: 9))
-            let halo = model(.generateSphere(radius: 0.075), mat(champagne3D, opacity: 0.15, rough: 0.02, glow: 2))
+            let halo = model(.generateSphere(radius: 0.075), glassMat(champagne3D, opacity: 0.15, rough: 0.02, glow: 2))
             root.addChild(sun); root.addChild(halo)
             refs["sun"] = sun; refs["sunHalo"] = halo
             let light = PointLight()

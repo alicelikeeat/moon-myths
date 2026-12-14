@@ -146,6 +146,14 @@ jobs:
             run_shot "gfx-prism-sheet" -homeStyle tree -fameSheet kongzi -tiltDemo -appearance light
             run_shot "gfx-prism-sheet-dark" -homeStyle tree -fameSheet kongzi -tiltDemo -appearance dark
             run_shot "gfx-prism-off" -homeStyle tree -fameSheet kongzi -glassFX.prism NO -appearance light
+            # 3D 玻璃材质与 3D 玻璃名牌
+            run_shot "gfx-3d-spiral" -book hegel-phen -startChapter 0 -anim3D YES -appearance dark
+            run_shot "gfx-3d-dao" -book daodejing -startChapter 2 -anim3D YES -appearance light
+            run_shot "gfx-3d-home" -homeStyle tree -home3D YES -appearance light
+            run_shot "gfx-3d-tag" -homeStyle table -home3D YES -stageSelect russell -appearance light
+            sleep 2; xcrun simctl io "$UDID" screenshot shots/gfx-3d-tag-late.png
+            run_shot "gfx-3d-tag-dark" -homeStyle table -home3D YES -stageSelect kongzi -appearance dark
+            run_shot "gfx-3d-off" -homeStyle table -home3D YES -stageSelect russell -glassFX.label3D NO -glassFX.glass3D NO -appearance light
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then
