@@ -324,6 +324,18 @@ struct HomeStage3D: View {
             )
             .simultaneousGesture(SpatialTapGesture().onEnded { v in tap(v.location) })
             .overlay(alignment: .topLeading) { candidatePicker }
+            // 名牌挂在 3D 视图自己身上，坐标和投影同一套（不受顶部标题的影响）
+            .overlay {
+                // 3D 玻璃标签（康德：直观加上概念才成为知识）：选中的人头上浮起一块原生玻璃名牌，跟着人走；点它看详情
+                if label3D, glassStyle.enhanced, let id = selected, let t = thinkers.first(where: { $0.id == id }) {
+                    // 每帧把人物头顶投到屏幕上；只有这块名牌跟着重画
+                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
+                        StageGlassTag(thinker: t, at: headPoint(id)) { detail = t }
+                    }
+                    .id(id)
+                    .transition(.opacity)
+                }
+            }
             // VoiceOver：上下滑动切换人物，另有“返回全景”“人物详情”“查看原型”操作
             .accessibilityElement()
             .accessibilityLabel(title)
@@ -354,17 +366,6 @@ struct HomeStage3D: View {
                 .padding(.trailing, 16).padding(.top, 70)
                 .transition(.opacity)
                 .accessibilityIdentifier("stage.overview")
-            }
-        }
-        .overlay {
-            // 3D 玻璃标签（康德：直观加上概念才成为知识）：选中的人头上浮起一块原生玻璃名牌，跟着人走；点它看详情
-            if label3D, glassStyle.enhanced, let id = selected, let t = thinkers.first(where: { $0.id == id }) {
-                // 每帧把人物头顶投到屏幕上；只有这块名牌跟着重画
-                TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
-                    StageGlassTag(thinker: t, at: headPoint(id)) { detail = t }
-                }
-                .id(id)
-                .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) {
@@ -469,13 +470,7 @@ struct HomeStage3D: View {
     private func headPoint(_ id: String) -> CGPoint? {
         guard let e = refs.people[id] else { return nil }
         let b = e.visualBounds(relativeTo: nil)
-        let p = project(SIMD3<Float>(b.center.x, b.max.y + 0.01, b.center.z))
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-stageSelect"), Int(Date().timeIntervalSince1970 * 2) % 4 == 0 {
-            NSLog("glassTag debug (not an error): %@ size=%@", String(describing: p), String(describing: rt.size))
-        }
-        #endif
-        return p
+        return project(SIMD3<Float>(b.center.x, b.max.y + 0.01, b.center.z))
     }
 
     // MARK: 点选：按屏幕投影找离手指最近的人
