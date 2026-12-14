@@ -9,6 +9,7 @@ struct AppSettings: View {
     @AppStorage("nativeGlassAnim") private var nativeGlass = false
     @AppStorage("beatGlassAnim") private var beatGlass = true
     @AppStorage("keyCharsMove") private var keyCharsMove = true
+    @AppStorage("glassAnim") private var glassOn = true
     @State private var showBackdrop = false
     @State private var confirmClear = false
     @State private var showMine = false
@@ -34,12 +35,15 @@ struct AppSettings: View {
                 } header: { Text("人名") } footer: {
                     Text("只切换人物名字的语言（如 Konfuzius、Lao-tseu、Thomas d'Aquin）；界面文字仍为中文。")
                 }
+                GlassSettingsSection()
                 Section {
                     Toggle(isOn: $beatGlass) { Label("节点用原生玻璃（换拍时形变、融合）", systemImage: "drop") }
                         .accessibilityIdentifier("settings.beatGlass")
+                        .disabled(!glassOn)
                     Toggle(isOn: $keyCharsMove) { Label("原文关键字随动画浮起", systemImage: "character.cursor.ibeam") }
                         .accessibilityIdentifier("settings.keyCharsMove")
                     Toggle(isOn: $nativeGlass) { Label("所有动画逐帧使用原生玻璃", systemImage: "drop.halffull") }
+                        .disabled(!glassOn)
                 } header: { Text("动画") } footer: {
                     Text("段落动画里的圆与方框默认用系统原生 Liquid Glass，只在换拍时更新：节点会流动、变形，靠近时融在一起，也不费电。系统打开“降低透明度”时自动改用仿玻璃，打开“减弱动态效果”时只淡入淡出。“逐帧使用原生玻璃”会让所有动画每帧重建玻璃，更通透但更耗电，旧机型可能卡顿。动画帧率上限 60 帧，低电量模式 30 帧。")
                 }

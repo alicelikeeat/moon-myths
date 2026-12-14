@@ -137,6 +137,7 @@ struct ConceptMapCard: View {
     @Namespace private var ns
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.glassStyle) private var glassStyle
 
     private var hereSet: Set<String> { Set(here) }
 
@@ -180,7 +181,7 @@ struct ConceptMapCard: View {
             #endif
             seen = ConceptStore.shared.seen
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.9, bounce: 0.25)) { lit = true }
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : glassStyle.animation(0.9)) { lit = true }
             ConceptStore.shared.markSeen(fp)
             seen = ConceptStore.shared.seen
         }
@@ -224,7 +225,7 @@ struct ConceptMapCard: View {
                     }
                 }
                 // 2. 玻璃：读过的概念是小玻璃珠，这一章的放大成金色，靠得近的融在一起
-                GlassEffectContainer(spacing: 16) {
+                GlassEffectContainer(spacing: glassStyle.spacing(16)) {
                     ZStack(alignment: .topLeading) {
                         Color.clear
                         ForEach(doc.concepts.filter { h.count[$0.id] != nil || hereSet.contains($0.id) }) { c in

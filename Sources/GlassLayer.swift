@@ -144,9 +144,10 @@ struct LiveCanvas: View {
     @AppStorage("beatGlassAnim") private var beatGlassPref = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 这块画布的玻璃层；画布是别的模式时为 nil
+    @Environment(\.glassStyle) private var glassStyle
+    /// 这块画布的玻璃层；画布是别的模式时为 nil（玻璃总开关关掉时也改用仿玻璃）
     private var beatGlass: GlassSurface? {
-        guard beatGlassPref, !reduceTransparency else { return nil }
+        guard glassStyle.enabled, beatGlassPref, !reduceTransparency else { return nil }
         return surface as? GlassSurface
     }
     /// 每帧告诉动画：节点由谁来画
@@ -194,7 +195,7 @@ struct LiveCanvas: View {
                         drawHighlight(&ctx, cache, now)
                     }
                 }
-            } else if nativeGlass {
+            } else if nativeGlass && glassStyle.enabled {
                 flat
             } else {
                 fast

@@ -100,6 +100,18 @@ jobs:
             sleep 6; xcrun simctl io "$UDID" screenshot "shots/reader-lunyu-all-late.png"
             exit_early=1
           fi
+          if [ "${{ inputs.only }}" = "glassfx" ]; then
+            # 玻璃模块：设置页、四种动态风格、总开关关闭
+            run_shot "gfx-settings" -openSettings -appearance light; sleep 2; xcrun simctl io "$UDID" screenshot shots/gfx-settings-late.png
+            run_shot "gfx-settings-dark" -openSettings -appearance dark
+            for m in fluid gentle bouncy minimal; do
+              run_shot "gfx-$m" -openScene lunyu-zh 0 -glassMotion $m -appearance light
+              sleep 4; xcrun simctl io "$UDID" screenshot "shots/gfx-$m-late.png"
+            done
+            run_shot "gfx-off" -openScene lunyu-zh 0 -glassAnim NO -appearance light
+            run_shot "gfx-pyramid" -homeStyle pyramid -pyramidFocus kant -glassMotion bouncy -appearance light
+            exit_early=1
+          fi
           if [ "${{ inputs.only }}" = "glass" ]; then
             for i in 0 1 60 200; do
               run_shot "glass-lunyu-$i" -openScene lunyu-zh $i -appearance light

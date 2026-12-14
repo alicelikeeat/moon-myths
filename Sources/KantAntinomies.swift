@@ -93,6 +93,7 @@ struct AntinomyCompareView: View {
     @State private var paras: [String] = []
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.glassStyle) private var glassStyle
     @Environment(\.dismiss) private var dismiss
 
     private var c: KantConflict { kantConflicts[index] }
@@ -211,7 +212,7 @@ struct AntinomyCompareView: View {
                 .disabled(playing)
                 .accessibilityIdentifier("antinomy.play")
             }
-            GlassEffectContainer(spacing: 6) {
+            GlassEffectContainer(spacing: glassStyle.spacing(6)) {
                 VStack(spacing: 8) {
                     ForEach(Array(c.steps.enumerated()), id: \.offset) { i, s in
                         row(i, s.0, s.1)
@@ -325,7 +326,7 @@ struct AntinomyCompareView: View {
         for i in c.steps.indices {
             try? await Task.sleep(for: .milliseconds(i == 0 ? 400 : 1300))
             guard mine == token, !Task.isCancelled else { return }
-            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { step = i }
+            withAnimation(glassStyle.animation(0.6)) { step = i }
         }
         try? await Task.sleep(for: .milliseconds(1100))
         guard mine == token else { return }
