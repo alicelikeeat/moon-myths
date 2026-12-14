@@ -4,6 +4,7 @@ import SwiftUI
 struct GlassSettingsSection: View {
     @AppStorage("glassAnim") private var enabled = true
     @AppStorage("glassMotion") private var motionRaw = GlassMotion.fluid.rawValue
+    @AppStorage("glassFX.dialectic") private var dialectic = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -40,7 +41,10 @@ struct GlassSettingsSection: View {
 
     /// 已经做好的增强效果（每种效果随各自的版本加入）
     private var fxRows: [FXRow] {
-        []
+        [
+            FXRow(id: "dialectic", on: $dialectic, title: "正反合", icon: "circle.circle",
+                  note: "黑格尔的辩证法：贴在一起的两滴玻璃融成一滴金色的合题，分开时被拉断、裂回两滴"),
+        ]
     }
 
     private var footer: String {
