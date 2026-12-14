@@ -87,7 +87,7 @@ struct GlassStyle: Equatable {
     /// 玻璃移动到新位置的动画（d：原本的移动时长）
     func moveAnimation(_ d: Double) -> Animation {
         switch motion {
-        case .fluid: .timingCurve(0.6, 0, 0.4, 1, duration: d)
+        case .fluid: dialecticOn ? .spring(duration: d, bounce: 0.18) : .timingCurve(0.6, 0, 0.4, 1, duration: d)
         case .gentle: .easeInOut(duration: d * 1.15)
         case .bouncy: .spring(duration: d, bounce: 0.38)
         case .minimal: .easeInOut(duration: 0.25)
@@ -134,6 +134,7 @@ final class PowerState {
 struct GlassStyleRoot: ViewModifier {
     @AppStorage("glassAnim") private var enabled = true
     @AppStorage("glassMotion") private var motionRaw = GlassMotion.fluid.rawValue
+    @AppStorage("glassFX.dialectic") private var dialectic = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -143,6 +144,7 @@ struct GlassStyleRoot: ViewModifier {
         s.chosen = GlassMotion(rawValue: motionRaw) ?? .fluid
         s.calm = reduceMotion || PowerState.shared.lowPower
         s.solid = reduceTransparency
+        s.dialectic = dialectic
         return content.environment(\.glassStyle, s)
     }
 }

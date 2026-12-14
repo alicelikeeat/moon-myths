@@ -60,6 +60,12 @@ protocol GlassSurface: AnyObject {
     func glassItems(beat: Int, size: CGSize) -> [BeatGlassItem]
     /// 第 b 拍里节点移动所用的时间（秒，按 1 倍速）
     func glassMoveDuration(beat: Int) -> Double
+    /// 正反合：第 b 拍新出现、由前面两个以上节点（箭头）汇成的“合题”节点
+    func synthesis(beat: Int) -> (target: String, sources: [String])?
+}
+
+extension GlassSurface {
+    func synthesis(beat: Int) -> (target: String, sources: [String])? { nil }
 }
 
 /// 叠在画布上的原生玻璃层
@@ -69,19 +75,23 @@ struct BeatGlassOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glassStyle) private var style
     @Namespace private var ns
+    /// 正反合：正在“汇合”的那一拍（-1 表示没有）
+    @State private var gathering = -1
 
     var body: some View {
         let model = surface.glassModel
         let beat = model.beat
         let _ = model.dragTick
         GeometryReader { geo in
-            let items = beat < 0 ? [] : surface.glassItems(beat: beat, size: geo.size)
+            let raw = beat < 0 ? [] : surface.glassItems(beat: beat, size: geo.size)
+            let (items, gathered) = gather(raw, beat: beat)
+            let unions = (style.dialecticOn ? synthesis(items) : [:]).merging(gathered) { _, new in new }
             ZStack(alignment: .topLeading) {
                 GlassEffectContainer(spacing: style.spacing(14)) {
                     ZStack(alignment: .topLeading) {
                         Color.clear
                         ForEach(items) { item in
-                            node(item)
+                            node(item, union: unions[item.id])
                                 .position(x: item.cx, y: item.cy)
                         }
                     }
@@ -96,7 +106,18 @@ struct BeatGlassOverlay: View {
             }
         }
         .animation(moveAnimation(beat), value: beat)
+        .animation(style.animation(0.9), value: gathering)
         .animation(.interactiveSpring(duration: 0.18), value: model.dragTick)
+        .onChange(of: beat) { _, b in
+            // 合题出现的这一拍：先让来源节点流到一起、融成一滴，再分开，合题从融合处凝结出来
+            guard style.dialecticOn, b >= 0, surface.synthesis(beat: b) != nil else { gathering = -1; return }
+            gathering = b
+            let hold = min(1.6, max(0.8, surface.glassMoveDuration(beat: b) / max(0.25, speed)))
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(hold))
+                if gathering == b { gathering = -1 }
+            }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -109,19 +130,22 @@ struct BeatGlassOverlay: View {
     }
 
     @ViewBuilder
-    private func node(_ n: BeatGlassItem) -> some View {
+    private func node(_ n: BeatGlassItem, union: String? = nil) -> some View {
         let color = animColor(n.color)
         // 透明度放进颜色里，不对玻璃视图用 .opacity（那样玻璃会被压平）
         let a = n.opacity
+        // 正反合：融成一滴的节点共用一块金色的玻璃（“扬弃”之后的合题）
+        let glass = union == nil ? Glass.regular.tint(color.opacity(0.38 * a)) : Glass.regular.tint(Moon.gold.opacity(0.42))
         switch n.shape {
         case .circle:
             Circle()
                 .fill(RadialGradient(colors: [color.opacity(0.12 * a), color.opacity(0.42 * a)],
                                      center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: n.w * 0.55))
                 .frame(width: n.w, height: n.h)
-                .glassEffect(Glass.regular.tint(color.opacity(0.38 * a)), in: .circle)
+                .glassEffect(glass, in: .circle)
                 .background { DropShadow(alpha: a, w: n.w, h: n.h) }
                 .glassEffectID(n.id, in: ns)
+                .glassEffectUnion(id: union, namespace: ns)
                 .glassEffectTransition(style.transition)
         case .rect(let corner):
             RoundedRectangle(cornerRadius: corner)
@@ -136,6 +160,48 @@ struct BeatGlassOverlay: View {
 }
 
 extension BeatGlassOverlay {
+    /// 汇合阶段：来源节点移到合题的位置（合题本身先不出现），返回调整后的节点和 节点 id → 组 id
+    fileprivate func gather(_ items: [BeatGlassItem], beat: Int) -> ([BeatGlassItem], [(String, String)]) {
+        guard gathering == beat, beat >= 0, let syn = surface.synthesis(beat: beat),
+              let target = items.first(where: { $0.id == syn.target }) else { return (items, []) }
+        let sources = Set(syn.sources)
+        var out: [BeatGlassItem] = []
+        var tags: [(String, String)] = []
+        for it in items where it.id != syn.target {
+            if sources.contains(it.id), it.shape == .circle {
+                out.append(BeatGlassItem(id: it.id, shape: it.shape, cx: target.cx, cy: target.cy, w: it.w, h: it.h,
+                                         color: it.color, opacity: it.opacity, label: it.label, labelSize: it.labelSize))
+                tags.append((it.id, "syn-" + syn.target))
+            } else {
+                out.append(it)
+            }
+        }
+        return (out, tags)
+    }
+
+    /// 正反合：这一拍里贴在一起（几乎相切或重叠）的圆形节点归为一组，组内融成一块玻璃。
+    /// 下一拍它们分开时，组就解散，玻璃被拉断、裂回两滴。返回 节点 id → 组 id。
+    fileprivate func synthesis(_ items: [BeatGlassItem]) -> [String: String] {
+        let circles = items.filter { $0.shape == .circle && $0.opacity > 0.4 }
+        guard circles.count > 1 else { return [:] }
+        var parent = Array(circles.indices)
+        func root(_ i: Int) -> Int { var i = i; while parent[i] != i { i = parent[i] }; return i }
+        for i in circles.indices {
+            for j in circles.indices where j > i {
+                let a = circles[i], b = circles[j]
+                let d = hypot(a.cx - b.cx, a.cy - b.cy)
+                if d < (a.w + b.w) / 2 * 1.08 { parent[root(j)] = root(i) }
+            }
+        }
+        var size: [Int: Int] = [:]
+        for i in circles.indices { size[root(i), default: 0] += 1 }
+        var out: [String: String] = [:]
+        for i in circles.indices where size[root(i), default: 0] > 1 {
+            out[circles[i].id] = "syn-" + circles[root(i)].id
+        }
+        return out
+    }
+
     @ViewBuilder
     fileprivate func shine(_ n: BeatGlassItem) -> some View {
         let a = n.opacity

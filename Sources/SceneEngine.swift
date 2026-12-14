@@ -386,6 +386,20 @@ final class SceneRuntime: DragSurface, GlassSurface {
         durations.indices.contains(b) ? durations[b] * 0.45 : 1
     }
 
+    /// 正反合：第 b 拍新出现、有两条以上箭头从更早的玻璃节点指向它的节点（如“思维无内容则空，直观无概念则盲”里的知识）
+    func synthesis(beat b: Int) -> (target: String, sources: [String])? {
+        guard b > 0 else { return nil }
+        for e in scene.elements where glassIds.contains(e.id) && (e.at ?? 0) == b {
+            let sources = scene.elements.compactMap { a -> String? in
+                guard a.kind == "arrow", a.to == e.id, let f = a.from, glassIds.contains(f),
+                      let src = scene.elements.first(where: { $0.id == f }), (src.at ?? 0) < b else { return nil }
+                return f
+            }
+            if Set(sources).count >= 2 { return (e.id, Array(Set(sources))) }
+        }
+        return nil
+    }
+
     /// 第 b 拍结束时，交给原生玻璃的节点（与画布同一套坐标换算）
     func glassItems(beat b: Int, size: CGSize) -> [BeatGlassItem] {
         guard states.indices.contains(b), size.width > 1, size.height > 1 else { return [] }
