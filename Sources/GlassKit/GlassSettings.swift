@@ -5,6 +5,7 @@ struct GlassSettingsSection: View {
     @AppStorage("glassAnim") private var enabled = true
     @AppStorage("glassMotion") private var motionRaw = GlassMotion.fluid.rawValue
     @AppStorage("glassFX.dialectic") private var dialectic = true
+    @AppStorage("glassFX.tilt") private var tilt = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -44,6 +45,8 @@ struct GlassSettingsSection: View {
         [
             FXRow(id: "dialectic", on: $dialectic, title: "正反合", icon: "circle.circle",
                   note: "黑格尔的辩证法：贴在一起的两滴玻璃融成一滴金色的合题，分开时被拉断、裂回两滴"),
+            FXRow(id: "tilt", on: $tilt, title: "光随手动", icon: "light.max",
+                  note: "康德的“现象”：事物怎样显现取决于观看者，玻璃的高光随手机倾斜移动"),
         ]
     }
 

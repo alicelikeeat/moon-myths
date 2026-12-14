@@ -881,6 +881,7 @@ private struct ReaderContent: View {
                                  in: .rect(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(Moon.gold.opacity(0.3), lineWidth: 0.7))
+                    .tiltSheen(RoundedRectangle(cornerRadius: 18, style: .continuous), strength: 0.5)
                     .overlay(alignment: .topTrailing) { SupremeCrown().padding(6) }
             } else if highlight == p.id {
                 RoundedRectangle(cornerRadius: 16).fill(Color.clear)

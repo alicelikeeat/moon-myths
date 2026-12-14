@@ -135,6 +135,7 @@ struct GlassStyleRoot: ViewModifier {
     @AppStorage("glassAnim") private var enabled = true
     @AppStorage("glassMotion") private var motionRaw = GlassMotion.fluid.rawValue
     @AppStorage("glassFX.dialectic") private var dialectic = true
+    @AppStorage("glassFX.tilt") private var tilt = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -145,6 +146,7 @@ struct GlassStyleRoot: ViewModifier {
         s.calm = reduceMotion || PowerState.shared.lowPower
         s.solid = reduceTransparency
         s.dialectic = dialectic
+        s.tilt = tilt
         return content.environment(\.glassStyle, s)
     }
 }
