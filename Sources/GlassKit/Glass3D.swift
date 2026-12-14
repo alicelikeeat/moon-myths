@@ -23,8 +23,9 @@ enum Glass3D {
             var m = try CustomMaterial(surfaceShader: .init(named: "pureGlassSurface", in: library), lightingModel: .lit)
             m.baseColor = .init(tint: c)
             if glow > 0 {
+                // 自定义材质没有发光强度，强度放在 custom 参数里交给着色器
                 m.emissiveColor = .init(color: c)
-                m.emissiveIntensity = glow
+                m.custom.value = SIMD4<Float>(min(glow, 8) * 0.25, 0, 0, 0)
             }
             m.blending = .transparent(opacity: .init(floatLiteral: opacity))
             m.faceCulling = .none
