@@ -141,6 +141,8 @@ struct HomeView: View {
                 let id = ProcessInfo.processInfo.arguments[i + 1]
                 demoSheet = thinkers.first { $0.id == id }
             }
+            // 截图用：-openSettings 直接打开设置
+            if ProcessInfo.processInfo.arguments.contains("-openSettings") { showSettings = true }
         }
     }
 

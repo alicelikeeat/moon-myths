@@ -99,6 +99,7 @@ struct PureApp: App {
             }
             .tint(Color(red: 0.56, green: 0.64, blue: 0.80))
             .preferredColorScheme(scheme)
+            .glassStyleRoot()
         }
     }
 }

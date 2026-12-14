@@ -1,0 +1,106 @@
+import SwiftUI
+
+/// 设置里的“玻璃效果”：总开关、动态风格（带预览）、增强效果
+struct GlassSettingsSection: View {
+    @AppStorage("glassAnim") private var enabled = true
+    @AppStorage("glassMotion") private var motionRaw = GlassMotion.fluid.rawValue
+    @Environment(\.glassStyle) private var style
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $enabled) { Label("Liquid Glass 动画", systemImage: "drop.fill") }
+                .accessibilityIdentifier("settings.glassAnim")
+            if enabled {
+                Picker("动态风格", selection: $motionRaw) {
+                    ForEach(GlassMotion.allCases) { m in Text(m.title).tag(m.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings.glassMotion")
+                GlassMotionPreview()
+                    .frame(height: 92)
+                    .listRowInsets(EdgeInsets())
+            }
+        } header: { Text("玻璃效果") } footer: {
+            if enabled {
+                Text(footer)
+            } else {
+                Text("已关闭：段落动画改用仿玻璃，玻璃不再流动、变形，增强效果也一并关闭。")
+            }
+        }
+        if enabled && !fxRows.isEmpty {
+            Section {
+                ForEach(fxRows, id: \.id) { r in fx(r.on, r.title, r.icon, r.note, id: r.id) }
+            } header: { Text("增强效果") } footer: {
+                Text("每种效果对应书里的一个思想。系统打开“降低透明度”时全部关闭；“减弱动态效果”或低电量模式时，会动的效果停下。")
+            }
+        }
+    }
+
+    private struct FXRow { let id: String; let on: Binding<Bool>; let title: String; let icon: String; let note: String }
+
+    /// 已经做好的增强效果（每种效果随各自的版本加入）
+    private var fxRows: [FXRow] {
+        []
+    }
+
+    private var footer: String {
+        var s = (GlassMotion(rawValue: motionRaw) ?? .fluid).note + "。"
+        if style.calm { s += "现在系统开着“减弱动态效果”或低电量模式，暂时按“极简”显示。" }
+        return s
+    }
+
+    private func fx(_ on: Binding<Bool>, _ title: String, _ icon: String, _ note: String, id: String) -> some View {
+        Toggle(isOn: on) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(title, systemImage: icon)
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("settings.glassFX.\(id)")
+    }
+}
+
+/// 风格预览：两滴玻璃一会儿分开、一会儿靠拢，用当前风格的动画
+struct GlassMotionPreview: View {
+    @Environment(\.glassStyle) private var style
+    @State private var together = false
+    @Namespace private var ns
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let gap: CGFloat = together ? 18 : 92
+            GlassEffectContainer(spacing: style.spacing(16)) {
+                ZStack {
+                    Color.clear
+                    drop("a", Moon.gold, 44)
+                        .position(x: w / 2 - gap / 2, y: h / 2)
+                    drop("b", Moon.silver, 38)
+                        .position(x: w / 2 + gap / 2, y: h / 2 + (together ? 0 : 8))
+                    if together {
+                        drop("c", Moon.violet, 22)
+                            .position(x: w / 2, y: h / 2 - 30)
+                    }
+                }
+            }
+            .animation(style.animation(0.8), value: together)
+        }
+        .task(id: style.motion) {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1.8))
+                together.toggle()
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func drop(_ id: String, _ color: Color, _ d: CGFloat) -> some View {
+        Circle()
+            .fill(color.opacity(0.18))
+            .frame(width: d, height: d)
+            .glassEffect(Glass.regular.tint(color.opacity(0.35)), in: .circle)
+            .glassEffectID(id, in: ns)
+            .glassEffectTransition(style.transition)
+    }
+}

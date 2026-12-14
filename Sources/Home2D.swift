@@ -50,6 +50,7 @@ struct PyramidView: View {
     @State private var apexLit = false
     @Namespace private var glassNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.glassStyle) private var glassStyle
     private let rowSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 7]
     private let cardHeight = 176.0
 
@@ -128,7 +129,7 @@ struct PyramidView: View {
     }
 
     private func reveal(_ t: Thinker?) {
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.18)) { focus = t }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : glassStyle.animation(0.5)) { focus = t }
     }
 
     @ViewBuilder

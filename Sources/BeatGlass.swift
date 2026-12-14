@@ -67,6 +67,7 @@ struct BeatGlassOverlay: View {
     let surface: GlassSurface
     var speed: Double = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.glassStyle) private var style
     @Namespace private var ns
 
     var body: some View {
@@ -76,7 +77,7 @@ struct BeatGlassOverlay: View {
         GeometryReader { geo in
             let items = beat < 0 ? [] : surface.glassItems(beat: beat, size: geo.size)
             ZStack(alignment: .topLeading) {
-                GlassEffectContainer(spacing: 14) {
+                GlassEffectContainer(spacing: style.spacing(14)) {
                     ZStack(alignment: .topLeading) {
                         Color.clear
                         ForEach(items) { item in
@@ -103,8 +104,8 @@ struct BeatGlassOverlay: View {
     private func moveAnimation(_ beat: Int) -> Animation {
         if reduceMotion { return .easeInOut(duration: 0.25) }
         let d = surface.glassMoveDuration(beat: max(0, beat)) / max(0.25, speed)
-        // 与画布里线条的补间曲线（smootherstep）大致一致，箭头和玻璃一起到位
-        return .timingCurve(0.6, 0, 0.4, 1, duration: min(4, max(0.35, d)))
+        // 流体风格与画布里线条的补间曲线（smootherstep）大致一致，箭头和玻璃一起到位；其他风格见 GlassStyle
+        return style.moveAnimation(min(4, max(0.35, d)))
     }
 
     @ViewBuilder
@@ -121,7 +122,7 @@ struct BeatGlassOverlay: View {
                 .glassEffect(Glass.regular.tint(color.opacity(0.38 * a)), in: .circle)
                 .background { DropShadow(alpha: a, w: n.w, h: n.h) }
                 .glassEffectID(n.id, in: ns)
-                .glassEffectTransition(.materialize)
+                .glassEffectTransition(style.transition)
         case .rect(let corner):
             RoundedRectangle(cornerRadius: corner)
                 .fill(LinearGradient(colors: [Color.white.opacity(0.18 * a), color.opacity(0.22 * a)],
@@ -129,7 +130,7 @@ struct BeatGlassOverlay: View {
                 .frame(width: n.w, height: n.h)
                 .glassEffect(Glass.regular.tint(color.opacity(0.3 * a)), in: .rect(cornerRadius: corner))
                 .glassEffectID(n.id, in: ns)
-                .glassEffectTransition(.materialize)
+                .glassEffectTransition(style.transition)
         }
     }
 }
