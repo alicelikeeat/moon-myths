@@ -74,12 +74,12 @@ BOOKS = [
              [C("第俄提玛", "教苏格拉底爱的女先知", en=("Diotima", r"\bDiotima")),
               C("精灵", "爱介于神与人之间", en=("spirit / daemon", r"\bspirits?\b|\bdemon\b|\bdaemon\b|\bintermediate")),
               C("生育", "在美中生育，求不朽", en=("birth / begetting", r"\bbirth|\bbeget\w*|\bbegott\w*|\bgenerat\w*|\bimmortal\w*"))],
-             [C("阿尔喀比亚德", "醉了来夸苏格拉底", en=("Alcibiades", r"\bAlcibiades")),
-              C("智慧", "爱智慧的就是哲学家", en=("wisdom", r"\bwis(e|dom)\b|\bphilosoph\w*")),
+             [C("智慧", "爱智慧的就是哲学家", en=("wisdom", r"\bwis(e|dom)\b|\bphilosoph\w*")),
               C("酒", "会饮本是喝酒的聚会", en=("wine / drinking", r"\bwine\b|\bdrunk\w*|\bdrink\w*"))],
          ],
          bottom=[C("美", "从一个美的身体一路上升", en=("beauty", r"\bbeaut\w*|\bfair\b")),
-                 C("美本身", "永恒不变的美", en=("absolute beauty", r"\babsolute\b|\beverlasting|\bbeauty only"))]),
+                 C("美本身", "永恒不变的美", en=("absolute beauty", r"\babsolute\b|\beverlasting|\bbeauty only")),
+                 C("阿尔喀比亚德", "醉了来夸苏格拉底", en=("Alcibiades", r"\bAlcibiades"))]),
 
     # 《尼各马可伦理学》：幸福在顶，中间是德性的种类，底下是友爱与沉思
     Book(["ethics-aristotle-en"],

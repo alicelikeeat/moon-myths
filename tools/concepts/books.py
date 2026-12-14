@@ -153,6 +153,21 @@ def lunyu_en():
     return len(items), len(pe), count
 
 
+def overlaps(tid):
+    """在手机上（约 334×290 点）字会不会叠在一起：点亮的 17 号字对旁边 13 号字。"""
+    W, H = 334, 290
+    def w(t, size):
+        return sum(size * (0.55 if ord(ch) < 128 else 1.0) for ch in t)
+    cs = json.load(open(os.path.join(ROOT, "concepts", f"{tid}.json")))["concepts"]
+    pts = [(c["id"], 22 + c["x"] * (W - 44), 14 + c["y"] * (H - 28)) for c in cs]
+    out = []
+    for i, (a, xa, ya) in enumerate(pts):
+        for b, xb, yb in pts[i + 1:]:
+            if abs(xa - xb) < (w(a, 17) + w(b, 13)) / 2 + 2 and abs(ya - yb) < 17:
+                out.append(f"{a}/{b}")
+    return out
+
+
 def all_books():
     import specs_west, specs_china, specs_math
     return specs_west.BOOKS + specs_china.BOOKS + specs_math.BOOKS
@@ -170,6 +185,8 @@ def main(argv):
         done.append(tid)
         low = [k for k, v in count.items() if v < 3]
         print(f"{tid}: {got}/{total} ({100 * got // max(total, 1)}%)  " + " ".join(f"{k}{v}" for k, v in count.items()))
+        for o in overlaps(tid):
+            print(f"  注意 {tid}: 字会叠在一起 {o}")
         if low or got < total * 0.2:
             weak.append((tid, low, got, total))
     have = set(os.listdir(os.path.join(ROOT, "concepts")))
