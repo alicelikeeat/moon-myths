@@ -248,7 +248,7 @@ struct LiveCanvas: View {
     /// 感通涟漪：从点按处泛起水波，最多同时三圈
     private func ripple(_ p: CGPoint) {
         guard !is3D, glassStyle.rippleOn else { return }
-        let r = GlassRipple(at: p, start: .now, points: cache.labels.map { (_, q) in q })
+        let r = GlassRipple(at: p, start: .now, points: cache.labels.map { $0.1 })
         ripples = Array((ripples + [r]).suffix(3))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(GlassRipple.life))
