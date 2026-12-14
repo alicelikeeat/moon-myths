@@ -252,7 +252,6 @@ struct HomeStage3D: View {
     @State private var candidateAt: CGPoint = .zero
     @State private var detail: Thinker?
     @State private var prototype: Thinker?
-    @State private var tag = StageTagPoint()
     @AppStorage("glassFX.label3D") private var label3D = true
     @Environment(\.glassStyle) private var glassStyle
     @Namespace private var glassNS
@@ -360,9 +359,12 @@ struct HomeStage3D: View {
         .overlay {
             // 3D 玻璃标签（康德：直观加上概念才成为知识）：选中的人头上浮起一块原生玻璃名牌，跟着人走；点它看详情
             if label3D, glassStyle.enhanced, let id = selected, let t = thinkers.first(where: { $0.id == id }) {
-                StageGlassTag(thinker: t, point: tag) { detail = t }
-                    .id(id)
-                    .transition(.opacity)
+                // 每帧把人物头顶投到屏幕上；只有这块名牌跟着重画
+                TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
+                    StageGlassTag(thinker: t, at: headPoint(id)) { detail = t }
+                }
+                .id(id)
+                .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) {
@@ -454,11 +456,6 @@ struct HomeStage3D: View {
             e.scale = .init(repeating: v)
             if v == goalScale && id != selected { rt.scaling.remove(id); refs.values["sc:" + id] = nil }
         }
-        // 玻璃名牌跟着选中的人：投到屏幕上，变化超过半个点才更新
-        if let id = selected, let e = refs.people[id] {
-            let b = e.visualBounds(relativeTo: nil)
-            tag.set(project(SIMD3<Float>(b.center.x, b.max.y + 0.01, b.center.z)))
-        } else if tag.p != nil { tag.set(nil) }
         if let halo = refs["halo"] {
             if let id = selected, let e = refs.people[id] {
                 halo.position = e.position(relativeTo: nil)
@@ -466,6 +463,19 @@ struct HomeStage3D: View {
                 fade3(halo, 0.9)
             } else { fade3(halo, 0) }
         }
+    }
+
+    /// 选中人物头顶在屏幕上的位置（给玻璃名牌用）
+    private func headPoint(_ id: String) -> CGPoint? {
+        guard let e = refs.people[id] else { return nil }
+        let b = e.visualBounds(relativeTo: nil)
+        let p = project(SIMD3<Float>(b.center.x, b.max.y + 0.01, b.center.z))
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-stageSelect"), Int(Date().timeIntervalSince1970 * 2) % 4 == 0 {
+            NSLog("glassTag debug (not an error): %@ size=%@", String(describing: p), String(describing: rt.size))
+        }
+        #endif
+        return p
     }
 
     // MARK: 点选：按屏幕投影找离手指最近的人
@@ -705,26 +715,16 @@ func approach(_ refs: Stage3DRefs, _ key: String, _ target: Float, _ k: Float = 
 
 // MARK: - 3D 玻璃名牌
 
-@Observable
-final class StageTagPoint {
-    var p: CGPoint?
-    func set(_ q: CGPoint?) {
-        guard let q else { if p != nil { p = nil }; return }
-        if let p, abs(p.x - q.x) < 0.5, abs(p.y - q.y) < 0.5 { return }
-        p = q
-    }
-}
-
 /// 浮在选中人物头上的一块原生玻璃：名字和等级色点；出现时从玻璃里凝结出来
 private struct StageGlassTag: View {
     let thinker: Thinker
-    let point: StageTagPoint
+    let at: CGPoint?
     let open: () -> Void
     @State private var shown = false
 
     var body: some View {
         GeometryReader { g in
-            if let p = point.p, p.x > -40, p.x < g.size.width + 40, p.y > 0, p.y < g.size.height {
+            if let p = at, p.x > -40, p.x < g.size.width + 40, p.y > 0, p.y < g.size.height {
                 let tier = FameTier(fameTotal(thinker))
                 GlassEffectContainer {
                     if shown {
