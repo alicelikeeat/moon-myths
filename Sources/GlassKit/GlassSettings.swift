@@ -7,6 +7,7 @@ struct GlassSettingsSection: View {
     @AppStorage("glassFX.dialectic") private var dialectic = true
     @AppStorage("glassFX.tilt") private var tilt = true
     @AppStorage("glassFX.lens") private var lens = true
+    @AppStorage("glassFX.flow") private var flow = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -50,6 +51,8 @@ struct GlassSettingsSection: View {
                   note: "康德的“现象”：事物怎样显现取决于观看者，玻璃的高光随手机倾斜移动"),
             FXRow(id: "lens", on: $lens, title: "格物透镜", icon: "magnifyingglass",
                   note: "朱熹的“格物致知”：逐字翻译时开一块玻璃放大镜，镜下的字放大细看，松手处的字给出字义"),
+            FXRow(id: "flow", on: $flow, title: "流动色调", icon: "water.waves",
+                  note: "赫拉克利特的“万物流变”与“上善若水”：书库卡片的玻璃下，颜色像水一样缓缓流动"),
         ]
     }
 

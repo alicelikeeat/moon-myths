@@ -240,6 +240,7 @@ struct HomeView: View {
                             .padding(16)
                             .contentShape(.rect(cornerRadius: 24))
                             .glassEffect(Glass.regular.interactive(), in: .rect(cornerRadius: 24))
+                            .background { FlowTint(shape: RoundedRectangle(cornerRadius: 24), seed: "timeline", colors: FlowTint<RoundedRectangle>.goldPalette) }
                         }
                         .buttonStyle(.plain)
                         ForEach(Region.allCases, id: \.self) { region in
@@ -316,6 +317,10 @@ private struct BookRow: View {
         .padding(16)
         .contentShape(.rect(cornerRadius: 24))
         .glassEffect(Glass.regular.interactive(), in: .rect(cornerRadius: 24))
+        .background {
+            FlowTint(shape: RoundedRectangle(cornerRadius: 24), seed: book.id,
+                     colors: supreme ? FlowTint<RoundedRectangle>.goldPalette : FlowTint<RoundedRectangle>.calmPalette)
+        }
     }
 }
 

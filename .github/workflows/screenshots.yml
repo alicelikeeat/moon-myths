@@ -132,6 +132,11 @@ jobs:
             sleep 2; xcrun simctl io "$UDID" screenshot shots/gfx-lens-xi-late.png
             run_shot "gfx-lens-dark" $L -readerQuery 學而時習之 -lensDemo 0 說 -appearance dark
             run_shot "gfx-lens-off" $L -readerQuery 學而時習之 -lensDemo 0 習 -glassFX.lens NO -appearance light
+            # 流动色调：书库卡片玻璃下流动的颜色，隔几秒看颜色是否在动
+            run_shot "gfx-flow" -appearance light
+            sleep 3; xcrun simctl io "$UDID" screenshot shots/gfx-flow-t1.png
+            run_shot "gfx-flow-dark" -appearance dark
+            run_shot "gfx-flow-off" -glassFX.flow NO -appearance light
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then
