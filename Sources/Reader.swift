@@ -881,7 +881,8 @@ private struct ReaderContent: View {
                                  in: .rect(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(Moon.gold.opacity(0.3), lineWidth: 0.7))
-                    .tiltSheen(RoundedRectangle(cornerRadius: 18, style: .continuous), strength: 0.5)
+                    // 只有正在读的那段有随手动的光；整本至高版每段都加会掉帧
+                    .tiltSheen(RoundedRectangle(cornerRadius: 18, style: .continuous), strength: 0.5, enabled: highlight == p.id)
                     .overlay(alignment: .topTrailing) { SupremeCrown().padding(6) }
             } else if highlight == p.id {
                 RoundedRectangle(cornerRadius: 16).fill(Color.clear)

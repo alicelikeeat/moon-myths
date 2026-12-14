@@ -255,6 +255,7 @@ struct HomeView: View {
                     }
                     .padding(20)
                 }
+                .flowPausedWhileScrolling()
     }
 }
 
@@ -319,7 +320,8 @@ private struct BookRow: View {
         .glassEffect(Glass.regular.interactive(), in: .rect(cornerRadius: 24))
         .background {
             FlowTint(shape: RoundedRectangle(cornerRadius: 24), seed: book.id,
-                     colors: supreme ? FlowTint<RoundedRectangle>.goldPalette : FlowTint<RoundedRectangle>.calmPalette)
+                     colors: supreme ? FlowTint<RoundedRectangle>.goldPalette : FlowTint<RoundedRectangle>.calmPalette,
+                     still: true)
         }
     }
 }

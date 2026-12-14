@@ -6,7 +6,7 @@ import Observation
 //
 // 康德说，我们看到的是“现象”：事物怎样显现，取决于观看者的立足点。
 // 这里玻璃上的光也一样：同一块玻璃，换个角度拿手机，亮处就挪到另一边。
-// 陀螺仪每秒最多 30 次，只在有玻璃在屏幕上时才开；减弱动态效果、低电量模式时不开。
+// 陀螺仪每秒最多 20 次，只在有玻璃在屏幕上时才开；减弱动态效果、低电量模式时不开。
 
 @Observable
 final class TiltLight {
@@ -38,7 +38,7 @@ final class TiltLight {
         // 截图用：模拟器没有陀螺仪，`-tiltDemo` 让光自己慢慢绕圈
         if ProcessInfo.processInfo.arguments.contains("-tiltDemo") {
             let t0 = Date().timeIntervalSinceReferenceDate
-            demo = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            demo = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
                 let t = Date().timeIntervalSinceReferenceDate - t0
                 self?.set(0.8 * sin(t * 0.9), 0.6 * cos(t * 0.9))
             }
@@ -47,7 +47,7 @@ final class TiltLight {
         #endif
         guard motion.isDeviceMotionAvailable else { return }
         base = nil
-        motion.deviceMotionUpdateInterval = 1.0 / 30
+        motion.deviceMotionUpdateInterval = 1.0 / 20
         motion.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
             guard let self, let g = m?.gravity else { return }
             // 以刚拿起时的姿势为“正”，之后慢慢跟上新的姿势，所以只有倾斜的变化才让光移动
@@ -70,8 +70,9 @@ final class TiltLight {
 
     /// 变化太小时不更新，省得界面白白重画
     private func set(_ nx: Double, _ ny: Double) {
-        if abs(nx - x) > 0.004 { x = nx }
-        if abs(ny - y) > 0.004 { y = ny }
+        // 手拿着不动时陀螺仪的细微抖动不算：变化不到 1.5% 就不重画
+        if abs(nx - x) > 0.015 || nx == 0 && x != 0 { x = nx }
+        if abs(ny - y) > 0.015 || ny == 0 && y != 0 { y = ny }
     }
 }
 
@@ -82,25 +83,40 @@ struct TiltSheenLayer<S: Shape>: View {
     private let light = TiltLight.shared
 
     var body: some View {
-        let lx = light.x, ly = light.y
-        // 光从左上照来；手机向右倾，亮处往左移，像真的光源固定在空中
-        let center = UnitPoint(x: 0.3 - lx * 0.45, y: 0.12 - ly * 0.4)
+        // 光团和边缘反光都只画一次；手机倾斜时只是把光团平移（不重新画渐变），所以很省
         GeometryReader { g in
-            let r = max(g.size.width, g.size.height)
             ZStack {
-                shape.fill(RadialGradient(colors: [Color.white.opacity(0.26 * strength), Color.white.opacity(0)],
-                                          center: center, startRadius: 0, endRadius: r * 0.7))
+                TiltGlow(light: light, size: g.size, strength: strength)
+                    .clipShape(shape)
                 shape.stroke(LinearGradient(colors: [Color.white.opacity(0.75 * strength), Color.white.opacity(0.05), Color.white.opacity(0.3 * strength)],
-                                            startPoint: center,
-                                            endPoint: UnitPoint(x: 1 - center.x, y: 1 - center.y)),
+                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                              lineWidth: 1)
             }
+            .frame(width: g.size.width, height: g.size.height)
             .blendMode(.plusLighter)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { light.retain() }
         .onDisappear { light.release() }
+    }
+}
+
+/// 光团：只有它读倾斜值，所以手机一动只有这一小块跟着更新，而且只是平移
+private struct TiltGlow: View {
+    let light: TiltLight
+    let size: CGSize
+    let strength: Double
+
+    var body: some View {
+        let r = max(size.width, size.height)
+        // 光从左上照来；手机向右倾，亮处往左移，像真的光源固定在空中
+        RadialGradient(colors: [Color.white.opacity(0.26 * strength), Color.white.opacity(0)],
+                       center: .center, startRadius: 0, endRadius: r * 0.7)
+            .frame(width: r * 1.4, height: r * 1.4)
+            .offset(x: size.width * (0.3 - light.x * 0.45) - r * 0.7,
+                    y: size.height * (0.12 - light.y * 0.4) - r * 0.7)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
