@@ -9,6 +9,7 @@ struct GlassSettingsSection: View {
     @AppStorage("glassFX.lens") private var lens = true
     @AppStorage("glassFX.flow") private var flow = true
     @AppStorage("glassFX.ripple") private var ripple = true
+    @AppStorage("glassFX.prism") private var prism = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -56,6 +57,8 @@ struct GlassSettingsSection: View {
                   note: "赫拉克利特的“万物流变”与“上善若水”：书库卡片的玻璃下，颜色像水一样缓缓流动"),
             FXRow(id: "ripple", on: $ripple, title: "感通涟漪", icon: "dot.radiowaves.left.and.right",
                   note: "《易传》的“感而遂通”：点一下段落动画，水波从指尖泛开，经过的概念随之亮起"),
+            FXRow(id: "prism", on: $prism, title: "一与多", icon: "rainbow",
+                  note: "普罗提诺的“太一流溢”：至纯卡片的玻璃边上，一道白光分成淡淡的七彩，随手机倾斜转动"),
         ]
     }
 
