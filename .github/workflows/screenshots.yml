@@ -142,6 +142,10 @@ jobs:
             for k in 1 2 3 4; do sleep 0.35; xcrun simctl io "$UDID" screenshot "shots/gfx-ripple-t$k.png"; done
             run_shot "gfx-ripple-dark" -openScene lunyu-zh 0 -rippleDemo -appearance dark
             sleep 0.5; xcrun simctl io "$UDID" screenshot shots/gfx-ripple-dark-t1.png
+            # 一与多：至纯卡片的棱镜边
+            run_shot "gfx-prism-sheet" -homeStyle tree -fameSheet kongzi -tiltDemo -appearance light
+            run_shot "gfx-prism-sheet-dark" -homeStyle tree -fameSheet kongzi -tiltDemo -appearance dark
+            run_shot "gfx-prism-off" -homeStyle tree -fameSheet kongzi -glassFX.prism NO -appearance light
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then

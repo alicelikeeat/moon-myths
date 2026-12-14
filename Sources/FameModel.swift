@@ -169,6 +169,8 @@ struct FameCardStyle: ViewModifier {
                 .optionalGlassID(glassID, glassNS)
                 .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: 0.9))
                 .overlay(RoundedRectangle(cornerRadius: radius - 5).strokeBorder(champagne.opacity(0.4), lineWidth: 0.5).padding(5))
+                // 一与多：金线与内线之间，一道白光分成七彩
+                .overlay(PrismEdge(shape: RoundedRectangle(cornerRadius: radius - 2.4)).padding(2.4))
         case .fine:
             // 精致：纯金染色玻璃，金色细线
             content
