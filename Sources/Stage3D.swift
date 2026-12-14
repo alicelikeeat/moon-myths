@@ -60,11 +60,11 @@ func colorFor(_ t: Thinker) -> UIColor {
 }
 
 /// 分级材质：至纯香槟金（缎面金属）、精致纯金（亮面金属）、专业钻石（清透、带一点光）
-func tierMat(_ t: Thinker) -> PhysicallyBasedMaterial {
+func tierMat(_ t: Thinker) -> any RealityKit.Material {
     switch FameTier(fameTotal(t)) {
     case .pure: return mat(champagne3D, rough: 0.28, metal: 0.85)
     case .fine: return mat(pureGold3D, rough: 0.12, metal: 1)
-    case .plain: return mat(diamond3D, opacity: 0.72, rough: 0.02, glow: 0.35)
+    case .plain: return glassMat(diamond3D, opacity: 0.72, rough: 0.02, glow: 0.35)
     case .unrated: return mat(ivory, rough: 0.6)
     }
 }
@@ -252,6 +252,9 @@ struct HomeStage3D: View {
     @State private var candidateAt: CGPoint = .zero
     @State private var detail: Thinker?
     @State private var prototype: Thinker?
+    @State private var tag = StageTagPoint()
+    @AppStorage("glassFX.label3D") private var label3D = true
+    @Environment(\.glassStyle) private var glassStyle
     @Namespace private var glassNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -354,6 +357,14 @@ struct HomeStage3D: View {
                 .accessibilityIdentifier("stage.overview")
             }
         }
+        .overlay {
+            // 3D 玻璃标签（康德：直观加上概念才成为知识）：选中的人头上浮起一块原生玻璃名牌，跟着人走；点它看详情
+            if label3D, glassStyle.enhanced, let id = selected, let t = thinkers.first(where: { $0.id == id }) {
+                StageGlassTag(thinker: t, point: tag) { detail = t }
+                    .id(id)
+                    .transition(.opacity)
+            }
+        }
         .overlay(alignment: .bottom) {
             // 底部只有一块玻璃：平时是提示胶囊，选中人时变形成人物信息条；展开一层（一重天、穹顶）时旁边分出“收起”
             GlassEffectContainer(spacing: 14) {
@@ -443,6 +454,11 @@ struct HomeStage3D: View {
             e.scale = .init(repeating: v)
             if v == goalScale && id != selected { rt.scaling.remove(id); refs.values["sc:" + id] = nil }
         }
+        // 玻璃名牌跟着选中的人：投到屏幕上，变化超过半个点才更新
+        if let id = selected, let e = refs.people[id] {
+            let b = e.visualBounds(relativeTo: nil)
+            tag.set(project(SIMD3<Float>(b.center.x, b.max.y + 0.01, b.center.z)))
+        } else if tag.p != nil { tag.set(nil) }
         if let halo = refs["halo"] {
             if let id = selected, let e = refs.people[id] {
                 halo.position = e.position(relativeTo: nil)
@@ -684,4 +700,53 @@ func approach(_ refs: Stage3DRefs, _ key: String, _ target: Float, _ k: Float = 
     let n = v + (target - v) * k
     refs.values[key] = abs(n - target) < 0.001 ? target : n
     return refs.values[key]!
+}
+
+
+// MARK: - 3D 玻璃名牌
+
+@Observable
+final class StageTagPoint {
+    var p: CGPoint?
+    func set(_ q: CGPoint?) {
+        guard let q else { if p != nil { p = nil }; return }
+        if let p, abs(p.x - q.x) < 0.5, abs(p.y - q.y) < 0.5 { return }
+        p = q
+    }
+}
+
+/// 浮在选中人物头上的一块原生玻璃：名字和等级色点；出现时从玻璃里凝结出来
+private struct StageGlassTag: View {
+    let thinker: Thinker
+    let point: StageTagPoint
+    let open: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        GeometryReader { g in
+            if let p = point.p, p.x > -40, p.x < g.size.width + 40, p.y > 0, p.y < g.size.height {
+                let tier = FameTier(fameTotal(thinker))
+                GlassEffectContainer {
+                    if shown {
+                        Button(action: open) {
+                            HStack(spacing: 6) {
+                                Circle().fill(Color(colorFor(thinker))).frame(width: 7, height: 7)
+                                Text(fullName(thinker)).font(.caption.weight(.semibold))
+                                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).opacity(0.5)
+                            }
+                            .foregroundStyle(Color.primary)
+                            .padding(.horizontal, 11).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(Glass.regular.tint((tier == .plain ? Color.white : fameGold).opacity(0.18)).interactive(), in: .capsule)
+                        .glassEffectTransition(.materialize)
+                        .fixedSize()
+                        .accessibilityIdentifier("stage.glassTag")
+                    }
+                }
+                .position(x: p.x, y: p.y - 20)
+            }
+        }
+        .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.25).delay(0.15)) { shown = true } }
+    }
 }

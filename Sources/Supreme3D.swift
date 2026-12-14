@@ -287,13 +287,13 @@ struct Spiral3D: View {
             for (k, s) in Self.stages.enumerated() {
                 let u = (Double(k) + 0.5) / Double(Self.stages.count)
                 let p = Self.point(u)
-                root.addChild(ent(.generateSphere(radius: 0.022), pbr(UIColor(red: 0.75, green: 0.82, blue: 1, alpha: 1), opacity: 0.8), "node\(k)", at: p))
+                root.addChild(ent(.generateSphere(radius: 0.022), glassPBR(UIColor(red: 0.75, green: 0.82, blue: 1, alpha: 1), opacity: 0.8), "node\(k)", at: p))
                 let l = label3D(s, size: 0.028, color: UIColor.label.withAlphaComponent(0.85), name: "lab\(k)")
                 l.position = p + [0, 0.045, 0]
                 root.addChild(l)
             }
             root.addChild(ent(.generateSphere(radius: 0.03), pbr(UIColor(red: 1, green: 0.86, blue: 0.55, alpha: 1), opacity: 0.95, glow: 5), "spirit"))
-            root.addChild(ent(.generateSphere(radius: 0.46), pbr(UIColor(red: 0.8, green: 0.88, blue: 1, alpha: 1), opacity: 0.12, rough: 0.02), "whole", at: [0, 0.02, 0]))
+            root.addChild(ent(.generateSphere(radius: 0.46), glassPBR(UIColor(red: 0.8, green: 0.88, blue: 1, alpha: 1), opacity: 0.12, rough: 0.02), "whole", at: [0, 0.02, 0]))
             root.addChild(ent(.generateCylinder(height: 0.55, radius: 0.004), pbr(.white, opacity: 0.35), "axis", at: [0, 0.03, 0]))
         } animate: { root, t, ph, p in
             let total = (Double(ph) + p) / 3
@@ -333,10 +333,10 @@ struct Dao3D: View {
         Stage3D(clock: clock, durations: [5, 5, 5, 7],
                 captions: ["道生一", "一生二", "二生三", "三生万物"],
                 eye: [0, 0.18, 1.1], target: [0, 0, 0]) { root in
-            root.addChild(ent(.generateSphere(radius: 0.06), pbr(UIColor(white: 0.97, alpha: 1), opacity: 0.85, rough: 0.03, glow: 0.6), "one"))
+            root.addChild(ent(.generateSphere(radius: 0.06), glassPBR(UIColor(white: 0.97, alpha: 1), opacity: 0.85, rough: 0.03, glow: 0.6), "one"))
             root.addChild(ent(.generateSphere(radius: 0.045), pbr(UIColor(white: 0.12, alpha: 1), rough: 0.08), "yin"))
             root.addChild(ent(.generateSphere(radius: 0.045), pbr(UIColor(red: 1, green: 0.96, blue: 0.86, alpha: 1), rough: 0.05, glow: 1.2), "yang"))
-            root.addChild(ent(.generateSphere(radius: 0.035), pbr(UIColor(red: 0.55, green: 0.75, blue: 1, alpha: 1), opacity: 0.6, rough: 0.02, glow: 1), "chong"))
+            root.addChild(ent(.generateSphere(radius: 0.035), glassPBR(UIColor(red: 0.55, green: 0.75, blue: 1, alpha: 1), opacity: 0.6, rough: 0.02, glow: 1), "chong"))
             for j in 0..<60 {
                 let a = Float(j) / 60 * 2 * .pi
                 root.addChild(ent(.generateSphere(radius: 0.0035), UnlitMaterial(color: UIColor(white: 1, alpha: 0.6)), "ring\(j)",
