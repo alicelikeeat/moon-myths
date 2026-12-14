@@ -137,6 +137,7 @@ struct LiveCanvas: View {
     @State private var lastTranslation: CGSize = .zero
     @State private var tip: (String, CGPoint)?
     @State private var tipID = 0
+    @State private var ripples: [GlassRipple] = []
     @State private var size: CGSize = .zero
     /// 原生 Liquid Glass 节点：逐帧重建玻璃视图，很耗电；默认关闭，改用单遍绘制的仿玻璃
     @AppStorage("nativeGlassAnim") private var nativeGlass = false
@@ -200,6 +201,9 @@ struct LiveCanvas: View {
             } else {
                 fast
             }
+            if !is3D, glassStyle.rippleOn {
+                GlassRippleLayer(ripples: ripples)
+            }
             if let (text, p) = tip {
                 Text(text)
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
@@ -217,6 +221,17 @@ struct LiveCanvas: View {
         .onScrollVisibilityChange(threshold: 0.02) { visible = $0 }
         .onAppear { visible = true }
         .onDisappear { visible = false }
+        #if DEBUG
+        // 截图用：`-rippleDemo` 每两秒在画面中间点一下
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("-rippleDemo") else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            while !Task.isCancelled {
+                ripple(CGPoint(x: size.width * 0.45, y: size.height * 0.5))
+                try? await Task.sleep(for: .seconds(2.2))
+            }
+        }
+        #endif
         .contentShape(.rect)
         .gesture(dragGesture, including: (is3D && custom3D != nil) ? .subviews : .all)
         .simultaneousGesture(MagnifyGesture().onChanged { v in
@@ -224,7 +239,21 @@ struct LiveCanvas: View {
             if camStart == nil { camStart = cam }
             cam.zoom = min(2.2, max(0.6, (camStart?.zoom ?? 1) * v.magnification))
         }.onEnded { _ in camStart = nil })
-        .simultaneousGesture(SpatialTapGesture().onEnded { v in inspect(v.location) })
+        .simultaneousGesture(SpatialTapGesture().onEnded { v in
+            ripple(v.location)
+            inspect(v.location)
+        })
+    }
+
+    /// 感通涟漪：从点按处泛起水波，最多同时三圈
+    private func ripple(_ p: CGPoint) {
+        guard !is3D, glassStyle.rippleOn else { return }
+        let r = GlassRipple(at: p, start: .now, points: cache.labels.map { $0.1 })
+        ripples = Array((ripples + [r]).suffix(3))
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(GlassRipple.life))
+            ripples.removeAll { $0.id == r.id }
+        }
     }
 
     /// 2D（默认）：一张画布一次画完——仿玻璃的圆与方框、线条、粒子、文字都在同一遍里，

@@ -138,6 +138,7 @@ struct GlassStyleRoot: ViewModifier {
     @AppStorage("glassFX.tilt") private var tilt = true
     @AppStorage("glassFX.lens") private var lens = true
     @AppStorage("glassFX.flow") private var flow = true
+    @AppStorage("glassFX.ripple") private var ripple = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -151,6 +152,7 @@ struct GlassStyleRoot: ViewModifier {
         s.tilt = tilt
         s.lens = lens
         s.flow = flow
+        s.ripple = ripple
         return content.environment(\.glassStyle, s)
     }
 }

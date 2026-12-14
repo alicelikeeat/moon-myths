@@ -137,6 +137,11 @@ jobs:
             sleep 3; xcrun simctl io "$UDID" screenshot shots/gfx-flow-t1.png
             run_shot "gfx-flow-dark" -appearance dark
             run_shot "gfx-flow-off" -glassFX.flow NO -appearance light
+            # 感通涟漪：-rippleDemo 每两秒在画面中间点一下
+            run_shot "gfx-ripple-0" -openScene kant-cpr-de 82 -rippleDemo -appearance light
+            for k in 1 2 3 4; do sleep 0.35; xcrun simctl io "$UDID" screenshot "shots/gfx-ripple-t$k.png"; done
+            run_shot "gfx-ripple-dark" -openScene lunyu-zh 0 -rippleDemo -appearance dark
+            sleep 0.5; xcrun simctl io "$UDID" screenshot shots/gfx-ripple-dark-t1.png
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then
