@@ -10,6 +10,8 @@ struct GlassSettingsSection: View {
     @AppStorage("glassFX.flow") private var flow = true
     @AppStorage("glassFX.ripple") private var ripple = true
     @AppStorage("glassFX.prism") private var prism = true
+    @AppStorage("glassFX.glass3D") private var glass3D = true
+    @AppStorage("glassFX.label3D") private var label3D = true
     @Environment(\.glassStyle) private var style
 
     var body: some View {
@@ -59,6 +61,10 @@ struct GlassSettingsSection: View {
                   note: "《易传》的“感而遂通”：点一下段落动画，水波从指尖泛开，经过的概念随之亮起"),
             FXRow(id: "prism", on: $prism, title: "一与多", icon: "rainbow",
                   note: "普罗提诺的“太一流溢”：至纯卡片的玻璃边上，一道白光分成淡淡的七彩，随手机倾斜转动"),
+            FXRow(id: "glass3D", on: $glass3D, title: "3D 玻璃", icon: "cube.transparent",
+                  note: "柏拉图的洞喻：3D 场景里的透明物体换成真玻璃，正面通透、边缘透亮，转动视角时光在表面移动；下次打开场景时生效"),
+            FXRow(id: "label3D", on: $label3D, title: "3D 玻璃名牌", icon: "tag",
+                  note: "康德的“直观无概念则盲”：3D 首页选中一个人，头上浮起一块玻璃名牌跟着人物转，点它看详情"),
         ]
     }
 
