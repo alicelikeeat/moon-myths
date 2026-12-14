@@ -139,6 +139,7 @@ struct GlassStyleRoot: ViewModifier {
     @AppStorage("glassFX.lens") private var lens = true
     @AppStorage("glassFX.flow") private var flow = true
     @AppStorage("glassFX.ripple") private var ripple = true
+    @AppStorage("glassFX.prism") private var prism = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -153,6 +154,7 @@ struct GlassStyleRoot: ViewModifier {
         s.lens = lens
         s.flow = flow
         s.ripple = ripple
+        s.prism = prism
         return content.environment(\.glassStyle, s)
     }
 }
