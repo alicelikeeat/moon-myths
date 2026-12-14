@@ -8,6 +8,8 @@ import UIKit
 // 每一段有自己的互动层：哥白尼式的对调、判断四格表、时空镜片、十二盏范畴灯、正题与反题。
 
 private let kiGold = Color(red: 0.95, green: 0.80, blue: 0.48)
+/// 亮底（林荫道的黄昏天空）上也看得清的金色
+private let kiGoldDeep = Color(red: 0.86, green: 0.58, blue: 0.16)
 
 struct KantImmersiveView: View {
     let close: () -> Void
@@ -427,7 +429,7 @@ struct KantImmersiveView: View {
 
     private func chip(_ who: String?, _ s: String, on: Bool) -> some View {
         HStack(spacing: 6) {
-            if let who { Text(who).font(.system(size: 12, weight: .semibold)).foregroundStyle(kiGold) }
+            if let who { Text(who).font(.system(size: 12, weight: .bold)).foregroundStyle(kiGoldDeep) }
             Text(s).font(.system(size: 12.5, weight: .medium, design: .serif))
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
@@ -638,6 +640,10 @@ func immersiveSafeInsets(_ geo: GeometryProxy) -> EdgeInsets {
 /// 截图与外部入口：`-kantImmersive <段号>`，可加 `-kiLine n`、`-kiTap 术语`、`-kiGerman`、`-pausePlayback`
 struct KantImmersiveLaunchView: View {
     let id: Int
+    init(id: Int) {
+        self.id = id
+        UserDefaults.standard.set(ProcessInfo.processInfo.arguments.contains("-kiGerman") ? "de" : "en", forKey: "kiLang")
+    }
     var body: some View {
         let args = ProcessInfo.processInfo.arguments
         func value(_ k: String) -> String? {
@@ -645,6 +651,6 @@ struct KantImmersiveLaunchView: View {
             return args[i + 1]
         }
         return KantImmersiveView(id: id, line: Int(value("-kiLine") ?? "0") ?? 0, tap: value("-kiTap"),
-                                 lang: args.contains("-kiGerman") ? "de" : "en", paused: args.contains("-pausePlayback"), close: {})
+                                 paused: args.contains("-pausePlayback"), close: {})
     }
 }
