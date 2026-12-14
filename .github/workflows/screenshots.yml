@@ -126,6 +126,12 @@ jobs:
             run_shot "gfx-tilt-concepts" -openScene lunyu-zh 22 -keysRef concept-map -conceptsRef concept-map -pausePlayback -scrollBottom -conceptSeed 120 -tiltDemo -appearance dark
             sleep 1.5; xcrun simctl io "$UDID" screenshot shots/gfx-tilt-concepts-t1.png
             run_shot "gfx-tilt-off" -hall -tiltDemo -glassFX.tilt NO -appearance dark
+            # 格物透镜：逐字字典里放在“習”上，再看深色和关掉的样子
+            L="-openReader lunyu -autoDownload -readerLang original -dictRef lunyu-dict -gloss"
+            run_shot "gfx-lens-xi" $L -readerQuery 學而時習之 -lensDemo 0 習 -appearance light
+            sleep 2; xcrun simctl io "$UDID" screenshot shots/gfx-lens-xi-late.png
+            run_shot "gfx-lens-dark" $L -readerQuery 學而時習之 -lensDemo 0 說 -appearance dark
+            run_shot "gfx-lens-off" $L -readerQuery 學而時習之 -lensDemo 0 習 -glassFX.lens NO -appearance light
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then

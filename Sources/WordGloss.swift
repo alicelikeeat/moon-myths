@@ -179,6 +179,9 @@ final class GlossEngine {
     private(set) var cardWord: String?
     /// 长按词：请求阅读页打开详细翻译面板
     var detailRequest: TranslateRequest?
+    /// 格物透镜：开着时点字会在字上放一块放大镜；拖动镜子，松手处的字给出字义
+    var lensOn = false
+    var lens: (para: Int, at: CGPoint)?
     private var cardTimer: Task<Void, Never>?
 
     func showCard(_ w: String) {
@@ -422,6 +425,15 @@ struct GlossParagraph: View {
     var book: String? = nil
     @State private var tokens: [GlossToken] = []
     @State private var dict: (list: [ClassicalEntry], source: String) = ([], "")
+    @State private var frames = GlossFrames()
+    @State private var dragFrom: CGPoint?
+    @Environment(\.glassStyle) private var style
+
+    private var space: String { "gloss-\(para)" }
+    private var lensHere: CGPoint? {
+        guard style.lensOn, engine.lensOn, let l = engine.lens, l.para == para else { return nil }
+        return l.at
+    }
 
     private var cjk: Bool { docLang == "zh" || docLang == "ja" }
     private var classical: Bool { docLang == "zh" && book.map(ClassicalDictStore.books.contains) == true }
@@ -436,6 +448,30 @@ struct GlossParagraph: View {
                       order: t.id - (tokens.first { $0.sentence == t.sentence }?.id ?? t.id))
             }
         }
+        .coordinateSpace(.named(space))
+        .modifier(GlassLensEffect(center: lensHere))
+        .overlay(alignment: .topLeading) {
+            GeometryReader { g in
+                if let at = lensHere {
+                    GlassLensRim()
+                        .position(at)
+                        .gesture(DragGesture(coordinateSpace: .named(space))
+                            .onChanged { v in
+                                let from = dragFrom ?? at
+                                if dragFrom == nil { dragFrom = at }
+                                let p = CGPoint(x: min(max(0, from.x + v.translation.width), g.size.width),
+                                                y: min(max(0, from.y + v.translation.height), g.size.height))
+                                engine.lens = (para, p)
+                            }
+                            .onEnded { _ in
+                                dragFrom = nil
+                                openUnderLens()
+                            })
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: lensHere == nil)
         .task(id: text) {
             guard classical, let book else { tokens = glossTokens(text); return }
             tokens = classicalTokens(text, words: [])
@@ -450,8 +486,25 @@ struct GlossParagraph: View {
                 engine.setClassical(dict.list, source: dict.source)
                 engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang)
             }
+            // 截图用：`-lensDemo <段号> <字>` 打开后在这一段的这个字上放透镜
+            if let i = args.firstIndex(of: "-lensDemo"), args.indices.contains(i + 2), Int(args[i + 1]) == para,
+               let t = tokens.first(where: { $0.word == args[i + 2] }) {
+                try? await Task.sleep(for: .seconds(2))
+                engine.lensOn = true
+                if let f = frames.box[t.id] { engine.lens = (para, CGPoint(x: f.midX, y: f.midY)) }
+            }
             #endif
         }
+    }
+
+    /// 致知：镜心下的那个字，像点了它一样给出字义
+    private func openUnderLens() {
+        guard let at = engine.lens?.at,
+              let id = frames.box.first(where: { $0.value.insetBy(dx: -3, dy: -3).contains(at) })?.key,
+              let t = tokens.first(where: { $0.id == id }) else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        engine.setClassical(dict.list, source: dict.source)
+        engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang)
     }
 
     @ViewBuilder
@@ -489,7 +542,11 @@ struct GlossParagraph: View {
             }
         }
         .contentShape(.rect)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { frames.box[t.id] = $0 }
         .onTapGesture {
+            if style.lensOn, engine.lensOn, let f = frames.box[t.id] {
+                engine.lens = (para, CGPoint(x: f.midX, y: f.midY))
+            }
             engine.setClassical(dict.list, source: dict.source)
             engine.open(para: para, tokens: tokens, tapped: t, docLang: docLang)
         }
@@ -562,6 +619,7 @@ struct GlossCard: View {
 struct GlossLanguageBar: View {
     @Bindable var engine: GlossEngine
     let close: () -> Void
+    @Environment(\.glassStyle) private var style
     @State private var open = false
     @State private var collapse: Task<Void, Never>?
     @Namespace private var ns
@@ -589,6 +647,20 @@ struct GlossLanguageBar: View {
                 .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
             }
             .accessibilityIdentifier("gloss.pill")
+            if style.lensOn {
+                // 格物透镜：开着时点字，字上会放一块放大镜
+                Button {
+                    withAnimation(.smooth(duration: 0.3)) {
+                        engine.lensOn.toggle()
+                        if !engine.lensOn { engine.lens = nil }
+                    }
+                } label: {
+                    Image(systemName: engine.lensOn ? "magnifyingglass.circle.fill" : "magnifyingglass")
+                        .foregroundStyle(engine.lensOn ? Moon.gold : Color.primary)
+                        .padding(.horizontal, 6).padding(.vertical, 9)
+                }
+                .accessibilityIdentifier("gloss.lens")
+            }
             Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.bold)).padding(.trailing, 12).padding(.leading, 4).padding(.vertical, 9) }
                 .accessibilityIdentifier("gloss.close")
         }
