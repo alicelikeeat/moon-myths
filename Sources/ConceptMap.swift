@@ -237,12 +237,11 @@ struct ConceptMapCard: View {
                         }
                     }
                 }
-                // 光随手动：玻璃珠上的高光随手机倾斜移动（放在容器外面，不会被玻璃吃掉）
-                ForEach(doc.concepts.filter { h.count[$0.id] != nil || hereSet.contains($0.id) }) { c in
-                    let on = lit && hereSet.contains(c.id)
-                    let d: CGFloat = on ? 46 : 26
-                    Color.clear.frame(width: d, height: d)
-                        .tiltSheen(Circle(), strength: on ? 0.9 : 0.5)
+                // 光随手动：玻璃珠上的高光随手机倾斜移动（放在容器外面，不会被玻璃吃掉）。
+                // 只给当前段落点亮的那几颗加：每颗珠子都加的话，节点一多就掉帧
+                ForEach(doc.concepts.filter { lit && hereSet.contains($0.id) }) { c in
+                    Color.clear.frame(width: 46, height: 46)
+                        .tiltSheen(Circle(), strength: 0.9)
                         .position(pt(c))
                         .allowsHitTesting(false)
                 }
