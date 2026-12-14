@@ -237,6 +237,15 @@ struct ConceptMapCard: View {
                         }
                     }
                 }
+                // 光随手动：玻璃珠上的高光随手机倾斜移动（放在容器外面，不会被玻璃吃掉）
+                ForEach(doc.concepts.filter { h.count[$0.id] != nil || hereSet.contains($0.id) }) { c in
+                    let on = lit && hereSet.contains(c.id)
+                    let d: CGFloat = on ? 46 : 26
+                    Color.clear.frame(width: d, height: d)
+                        .tiltSheen(Circle(), strength: on ? 0.9 : 0.5)
+                        .position(pt(c))
+                        .allowsHitTesting(false)
+                }
                 // 3. 字写在玻璃上面（放在容器里会被玻璃吃掉）
                 ForEach(doc.concepts) { c in
                     let on = lit && hereSet.contains(c.id)

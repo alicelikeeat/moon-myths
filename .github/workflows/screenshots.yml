@@ -118,6 +118,14 @@ jobs:
             for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do sleep 1.2; xcrun simctl io "$UDID" screenshot "shots/gfx-dialectic-t$k.png"; done
             run_shot "gfx-dialectic-off" -openScene kant-cpr-de 82 -glassFX.dialectic NO -appearance light
             sleep 8; xcrun simctl io "$UDID" screenshot shots/gfx-dialectic-off-late.png
+            # 光随手动：用 -tiltDemo 模拟手机绕圈倾斜，看高光是否移动
+            run_shot "gfx-tilt-scene" -openScene lunyu-zh 0 -tiltDemo -appearance light
+            for k in 1 2 3; do sleep 1; xcrun simctl io "$UDID" screenshot "shots/gfx-tilt-scene-t$k.png"; done
+            run_shot "gfx-tilt-hall" -hall -tiltDemo -appearance dark
+            for k in 1 2; do sleep 1.2; xcrun simctl io "$UDID" screenshot "shots/gfx-tilt-hall-t$k.png"; done
+            run_shot "gfx-tilt-concepts" -openScene lunyu-zh 22 -keysRef concept-map -conceptsRef concept-map -pausePlayback -scrollBottom -conceptSeed 120 -tiltDemo -appearance dark
+            sleep 1.5; xcrun simctl io "$UDID" screenshot shots/gfx-tilt-concepts-t1.png
+            run_shot "gfx-tilt-off" -hall -tiltDemo -glassFX.tilt NO -appearance dark
             exit_early=1
           fi
           if [ "$ONLY" = "glass" ]; then
