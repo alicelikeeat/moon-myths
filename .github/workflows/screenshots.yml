@@ -365,6 +365,23 @@ jobs:
             run_shot "timeline" -openTimeline -appearance light
             exit_early=1
           fi
+          if [ "$ONLY" = "lunyu-immersive" ]; then
+            L="-pausePlayback -appearance dark"
+            run_shot "ly-0-line0" -lunyuImmersive 0 $L
+            run_shot "ly-0-xi" -lunyuImmersive 0 -lyTap 習 $L
+            late "ly-0-xi" 3
+            run_shot "ly-3-line1" -lunyuImmersive 3 -lyLine 1 $L
+            run_shot "ly-3-debate" -lunyuImmersive 3 -lyDebate $L
+            run_shot "ly-117-line5" -lunyuImmersive 117 -lyLine 5 $L
+            run_shot "ly-117-he" -lunyuImmersive 117 -lyLine 1 -lyTap 盍 $L
+            run_shot "ly-225-line0" -lunyuImmersive 225 $L
+            run_shot "ly-225-chuan" -lunyuImmersive 225 -lyLine 1 -lyTap 舍 $L
+            run_shot "ly-392-line2" -lunyuImmersive 392 -lyLine 2 $L
+            run_shot "ly-392-debate" -lunyuImmersive 392 -lyLine 2 -lyDebate $L
+            run_shot "ly-0-play" -lunyuImmersive 0 -appearance dark
+            late "ly-0-play" 4
+            exit_early=1
+          fi
           if [ "$ONLY" = "editions" ]; then
             for b in kant-cpr lunyu discourse tractatus; do run_shot "ed-$b" -openBook $b -appearance light; sleep 6; xcrun simctl io "$UDID" screenshot "shots/ed-$b-late.png"; done
             exit_early=1
