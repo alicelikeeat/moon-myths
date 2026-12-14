@@ -152,6 +152,13 @@ struct FameCardStyle: ViewModifier {
     var interactive = false
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
+        // 光随手动：静止的大卡片上，高光随手机倾斜移动（可点的小石块不加，太多会费电）
+        card(content)
+            .tiltSheen(RoundedRectangle(cornerRadius: radius), strength: 0.8, enabled: !interactive)
+    }
+
+    @ViewBuilder
+    private func card(_ content: Content) -> some View {
         let border = LinearGradient(colors: tier.sheen, startPoint: .topLeading, endPoint: .bottomTrailing)
         switch tier {
         case .pure:

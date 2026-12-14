@@ -208,6 +208,7 @@ extension BeatGlassOverlay {
         switch n.shape {
         case .circle:
             OrbShine(alpha: a)
+                .tiltSheen(Circle(), strength: 0.7 * a)
         case .rect(let corner):
             RoundedRectangle(cornerRadius: corner)
                 .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.85 * a), animColor(n.color).opacity(0.25 * a), Color.white.opacity(0.35 * a)],
