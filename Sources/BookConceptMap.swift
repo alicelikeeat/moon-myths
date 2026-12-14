@@ -56,7 +56,7 @@ struct BookConceptMapView: View {
         }
         .task {
             let t = texts, items = doc.items
-            let (f, s) = await Task.detached {
+            let (f, s) = await Task.detached { () -> ([String], [String: [Int]]) in
                 let f = t.map(Nostr.fingerprint)
                 var s: [String: [Int]] = [:]
                 for (i, fp) in f.enumerated() { for c in items[fp] ?? [] { s[c, default: []].append(i) } }
