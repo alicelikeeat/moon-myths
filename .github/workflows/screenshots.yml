@@ -297,6 +297,22 @@ jobs:
             run_shot "parallel-de-all" $P -readerLang all -readerQuery "Wollen wir die Rezeptivität" -appearance light
             run_shot "parallel-de-orig" $P -readerLang original -readerQuery "Ich sollte meinen, die Beispiele" -appearance light
           fi
+          if [ "$ONLY" = "allmaps" ]; then
+            C="-conceptsRef all-concept-maps -pausePlayback -scrollBottom"
+            run_shot "allmaps-mengzi-5" -openScene mengzi-zh 5 $C -conceptSeed 300 -appearance light
+            run_shot "allmaps-ddj-7-dark" -openScene daodejing-zh 7 $C -conceptSeed 40 -appearance dark
+            run_shot "allmaps-republic-3" -openScene republic-en 3 $C -conceptSeed 1500 -appearance light
+            run_shot "allmaps-tractatus-10" -openScene tractatus-de 10 $C -conceptSeed 200 -appearance light
+            run_shot "allmaps-euclid-3-dark" -openScene euclid-en 3 $C -conceptSeed 300 -appearance dark
+            run_shot "allmaps-kant-86" -openScene kant-cpr-en 86 $C -conceptSeed 400 -appearance light
+            B="-autoDownload -openConcepts -conceptsRef all-concept-maps"
+            run_shot "allmaps-book-hilbert" -openReader hilbert-geometry $B -appearance light
+            sleep 2; xcrun simctl io "$UDID" screenshot shots/allmaps-book-hilbert-late.png
+            run_shot "allmaps-book-ceyuan-dark" -openReader ceyuan $B -appearance dark
+            sleep 2; xcrun simctl io "$UDID" screenshot shots/allmaps-book-ceyuan-dark-late.png
+            run_shot "allmaps-book-zhuangzi" -openReader zhuangzi $B -readerQuery 庖丁為文惠君解牛 -appearance light
+            sleep 3; xcrun simctl io "$UDID" screenshot shots/allmaps-book-zhuangzi-late.png
+          fi
           if [ "$ONLY" = "kantmap" ]; then
             C="-conceptsRef kant-concept-map -pausePlayback -scrollBottom"
             run_shot "kantmap-en-86-first" -openScene kant-cpr-en 86 $C -appearance light

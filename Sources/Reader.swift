@@ -366,6 +366,8 @@ private struct ReaderContent: View {
     @AppStorage("parallelOn") private var parallelOn = true
     @AppStorage("termsOn") private var termsOn = true
     @State private var termDoc: TermDoc?
+    /// 这本书的概念星图（目录菜单里打开全书星图）
+    @State private var conceptDoc: ConceptDoc?
     @State private var termOpen: KantTerm?
     @State private var plainLabel: String?
     @State private var playing: AnimPlay?
@@ -384,7 +386,7 @@ private struct ReaderContent: View {
 
     struct AnimPlay: Identifiable { let scene: AnimScene; let text: String; var id: String { scene.anchor + "|" + text.prefix(40) } }
 
-    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy, structure, terms; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case toc, search, bookmarks, supreme, reading, antinomy, structure, terms, concepts; var id: String { rawValue } }
 
     private var supremeItems: [SupremeItem] {
         anims.filter { $0.value.supreme }.map { SupremeItem(para: $0.key, scene: $0.value) }.sorted { $0.para < $1.para }
@@ -523,6 +525,14 @@ private struct ReaderContent: View {
                 }
                 if targs.contains("-openTerms"), termDoc != nil { sheet = .terms }
                 #endif
+                conceptDoc = await ConceptStore.shared.load(doc.id)
+                #if DEBUG
+                // 截图用：`-openConcepts` 打开全书概念星图
+                if targs.contains("-openConcepts"), conceptDoc != nil {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    sheet = .concepts
+                }
+                #endif
                 comments = await CommentStore.shared.load(doc.id)
                 #if DEBUG
                 // 截图用：`-commentPreview <段号>` 把那一段的注疏单独展开在一页里
@@ -554,6 +564,9 @@ private struct ReaderContent: View {
                     Button("书签", systemImage: "bookmark") { sheet = .bookmarks }
                     if !supremeItems.isEmpty {
                         Button("至高目录", systemImage: "crown") { sheet = .supreme }
+                    }
+                    if conceptDoc != nil {
+                        Button("概念星图", systemImage: "sparkles") { sheet = .concepts }
                     }
                     if doc.id.hasPrefix("kant-cpr") {
                         Button("全书结构", systemImage: "building.columns") { sheet = .structure }
@@ -632,6 +645,8 @@ private struct ReaderContent: View {
             case .structure: KantStructureView(textId: doc.id, total: paras.count, current: current) { jump($0) }
             case .terms:
                 if let td = termDoc { TermGlossaryView(doc: td, current: current) { jump($0) } }
+            case .concepts:
+                if let cd = conceptDoc { BookConceptMapView(doc: cd, texts: paras.map(\.text), current: current) { jump($0) } }
             case .supreme: SupremeCatalogSheet(items: supremeItems, total: paras.count) { jump($0) }
             case .reading: ReadingSettingsSheet(fontSize: $fontSize, plainMode: $plainMode, hasPlain: !plain.isEmpty, glossOn: $glossOn,
                                                 parallelOn: $parallelOn, termsOn: termDoc == nil ? nil : $termsOn,

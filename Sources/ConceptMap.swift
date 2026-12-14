@@ -3,8 +3,9 @@ import SwiftUI
 // MARK: - 概念星图
 // 《论语》18 个核心概念排成一张固定的星图（仁居中，内圈德目，外圈人、学与政）。
 // 《纯粹理性批判》20 个概念按全书结构排：感性 | 知性 | 理性三列，顶上“先天综合”，底下现象与物自体的边界。
+// 其余每本书也都有一张（tools/concepts/books.py），十几个概念按各书的结构排。
 // 每读一章（一段），涉及的概念变成金色玻璃并连线，相邻的会融在一起；读过的留下的概念和连线保留下来，
-// 读得越多，星图越完整。数据由 tools/concepts/build.py、kant.py 生成，放在仓库 concepts/<文本id>.json，按需下载。
+// 读得越多，星图越完整。数据由 tools/concepts/build.py、kant.py、books.py 生成，放在仓库 concepts/<文本id>.json，按需下载。
 
 struct ConceptNode: Codable, Hashable, Identifiable {
     let id: String
@@ -47,6 +48,7 @@ enum ConceptEdgeValue: Codable, Hashable {
 @MainActor
 final class ConceptStore {
     static let shared = ConceptStore()
+    /// 不知道全文 id 时按语言去找的几本（老入口）；知道 id 时每本书都直接查自己的
     static let books = ["lunyu-zh", "kant-cpr-de", "kant-cpr-en"]
     private var docs: [String: ConceptDoc] = [:]
     private var fetched: Set<String> = []
@@ -93,8 +95,7 @@ final class ConceptStore {
     /// 这一段属于哪本有星图的书，以及这段涉及的概念。
     /// 知道全文 id 时只查那一本；不知道时按语言查（不会为别的书下载数据）。
     func lookup(text: String, textId: String? = nil, lang: String) async -> (doc: ConceptDoc, here: [String], fp: String)? {
-        let candidates = textId.map { id in Self.books.filter { $0 == id } }
-            ?? Self.books.filter { $0.hasSuffix("-" + lang) }
+        let candidates = textId.map { [$0] } ?? Self.books.filter { $0.hasSuffix("-" + lang) }
         guard !candidates.isEmpty else { return nil }
         let fp = Nostr.fingerprint(text)
         for id in candidates {
@@ -131,6 +132,8 @@ struct ConceptMapCard: View {
     let doc: ConceptDoc
     let here: [String]
     let fp: String
+    /// 全书星图里：读到当前位置为止的段落也算读过（不写进本机记录）
+    var readUpTo: Set<String> = []
     @State private var seen: Set<String> = []
     @State private var lit = false
     @State private var selected: String?
@@ -162,7 +165,7 @@ struct ConceptMapCard: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Moon.gold)
                 Spacer()
-                Text("这一\(doc.unitName)：" + here.joined(separator: " · "))
+                Text(here.isEmpty ? "全书 \(doc.concepts.count) 个概念" : "这一\(doc.unitName)：" + here.joined(separator: " · "))
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
                     .font(.system(size: 13, design: .serif))
@@ -179,14 +182,14 @@ struct ConceptMapCard: View {
             #if DEBUG
             ConceptStore.shared.seed(doc)
             #endif
-            seen = ConceptStore.shared.seen
+            seen = ConceptStore.shared.seen.union(readUpTo)
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
             withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : glassStyle.animation(0.9)) { lit = true }
-            ConceptStore.shared.markSeen(fp)
-            seen = ConceptStore.shared.seen
+            if !fp.isEmpty { ConceptStore.shared.markSeen(fp) }
+            seen = ConceptStore.shared.seen.union(readUpTo)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("概念星图。这一\(doc.unitName)涉及：" + here.joined(separator: "、") + "。已读过 \(seen.filter { doc.items[$0] != nil }.count) \(doc.unitName)。")
+        .accessibilityLabel("概念星图。" + (here.isEmpty ? "" : "这一\(doc.unitName)涉及：" + here.joined(separator: "、") + "。") + "已读过 \(seen.filter { doc.items[$0] != nil }.count) \(doc.unitName)。")
         .accessibilityIdentifier("anim.conceptMap")
     }
 
