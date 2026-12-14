@@ -20,7 +20,7 @@ void pureGlassSurface(realitykit::surface_parameters params)
     float band = smoothstep(0.9, 1.0, sin(dot(n, float3(0.6, 0.8, 0.0)) * 5.0 + t * 0.5) * 0.5 + 0.5);
 
     half3 rim = mix(half3(1.0), half3(1.0, 0.86, 0.55), half(0.3));
-    half3 glow = half3(mc.emissive_color());
+    half3 glow = half3(mc.emissive_color()) * half(params.uniforms().custom_parameter().x);
 
     surface.set_base_color(base);
     surface.set_emissive_color(rim * half(fresnel * 0.8 + band * 0.22) + glow);
