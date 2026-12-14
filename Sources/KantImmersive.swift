@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 《纯粹理性批判》全屏沉浸模式
 //
@@ -31,8 +32,10 @@ struct KantImmersiveView: View {
         _line = State(initialValue: min(max(0, line), s.lines.count - 1))
         _playing = State(initialValue: !paused)
         _card = State(initialValue: tap.flatMap { t in s.terms.first { $0.id == t } })
-        if let lang { UserDefaults.standard.set(lang, forKey: "kiLang") }
+        startLang = lang
     }
+
+    private let startLang: String?
 
     private var still: Bool { reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled }
     private var current: KiLine { section.lines[line] }
@@ -49,7 +52,8 @@ struct KantImmersiveView: View {
         GeometryReader { geo in
             let fit = KiFit(geo.size)
             let tx = still ? 0 : CGFloat(light.x), ty = still ? 0 : CGFloat(light.y)
-            let top = geo.safeAreaInsets.top + 4 + 40 + 22
+            let inset = immersiveSafeInsets(geo)
+            let top = inset.top + 4 + 40 + 22
             ZStack {
                 Color.black
                 KiBackLayer(id: section.id)
@@ -87,8 +91,8 @@ struct KantImmersiveView: View {
                     captionPlate
                 }
                 .padding(.horizontal, 12)
-                .padding(.top, geo.safeAreaInsets.top + 4)
-                .padding(.bottom, max(10, geo.safeAreaInsets.bottom))
+                .padding(.top, inset.top + 4)
+                .padding(.bottom, max(10, inset.bottom))
                 .frame(maxWidth: 620)
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -97,7 +101,10 @@ struct KantImmersiveView: View {
         .ignoresSafeArea()
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .onAppear { light.retain() }
+        .onAppear {
+            light.retain()
+            if let startLang, startLang != lang { lang = startLang }
+        }
         .onDisappear { light.release() }
         .task(id: "\(section.id)|\(line)|\(playing)|\(card == nil)|\(lang)") {
             guard playing, card == nil else { return }
@@ -240,22 +247,28 @@ struct KantImmersiveView: View {
         let term = w.term.flatMap { id in section.terms.first { $0.id == id } }
         let chosen = term != nil && card?.id == term?.id
         let lit = term != nil && term?.link == focus && !chosen
+        let font = Font.system(size: 17, design: .serif)
         return Button {
             guard let term else { return }
             withAnimation(.smooth(duration: 0.35)) { card = chosen ? nil : term }
         } label: {
-            Text(w.text)
-                .font(.system(size: 17, design: .serif))
-                .foregroundStyle(term == nil ? Color.primary : kiGold)
-                .padding(.bottom, 2)
-                .overlay(alignment: .bottom) {
-                    if term != nil {
-                        Capsule().fill(kiGold.opacity(chosen ? 0.95 : (lit ? 0.7 : 0.45))).frame(height: chosen ? 2.2 : 1.1)
+            HStack(spacing: 0) {
+                if !w.pre.isEmpty { Text(w.pre).font(font) }
+                Text(w.core)
+                    .font(font)
+                    .foregroundStyle(term == nil ? Color.primary : kiGold)
+                    .overlay(alignment: .bottom) {
+                        if term != nil {
+                            Capsule().fill(kiGold.opacity(chosen ? 0.95 : (lit ? 0.7 : 0.45))).frame(height: chosen ? 2.2 : 1.1)
+                                .offset(y: 2)
+                        }
                     }
-                }
-                .background {
-                    if chosen { RoundedRectangle(cornerRadius: 5).fill(kiGold.opacity(0.18)).padding(-2) }
-                }
+                    .background {
+                        if chosen { RoundedRectangle(cornerRadius: 5).fill(kiGold.opacity(0.18)).padding(-2) }
+                    }
+                if !w.post.isEmpty { Text(w.post).font(font) }
+            }
+            .padding(.bottom, 2)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(term != nil)
@@ -580,26 +593,46 @@ private struct KiMovingLayers: View {
 
 struct KiWord: Identifiable {
     let id: Int
-    let text: String
-    let term: String?
+    var pre = ""
+    var core: String
+    var post = ""
+    var term: String?
 }
 
+/// 标点和引号贴在术语两边时不画下划线，也不和术语之间空一格
 func kiWords(_ runs: [KiRun]) -> [KiWord] {
     var out: [KiWord] = []
+    var started = false
+    var spaceBefore = false
     for r in runs {
-        let parts = r.s.split(separator: " ", omittingEmptySubsequences: true)
-        for (i, p) in parts.enumerated() {
-            let text = String(p)
-            // 术语后面紧跟的标点（如 "objects," 被拆成两段时）并到前一个词上
-            if r.term == nil, i == 0, !r.s.hasPrefix(" "), let last = out.last {
-                out[out.count - 1] = KiWord(id: last.id, text: last.text + text, term: last.term)
-                if parts.count == 1 { continue }
-                continue
+        defer { if !r.s.isEmpty { spaceBefore = r.s.hasSuffix(" ") } }
+        for (i, c) in r.s.components(separatedBy: " ").enumerated() {
+            guard !c.isEmpty else { continue }
+            let glued = i == 0 && started && !spaceBefore
+            started = true
+            if glued, let last = out.last {
+                if r.term == nil {
+                    if last.term != nil { out[out.count - 1].post += c } else { out[out.count - 1].core += c }
+                    continue
+                }
+                if last.term == nil {
+                    out[out.count - 1] = KiWord(id: last.id, pre: last.pre + last.core + last.post, core: c, term: r.term)
+                    continue
+                }
             }
-            out.append(KiWord(id: out.count, text: text, term: r.term))
+            out.append(KiWord(id: out.count, core: c, term: r.term))
         }
     }
     return out
+}
+
+/// 全屏沉浸页忽略了安全区，GeometryReader 读到的上下留白是 0；从窗口读真正的刘海与灵动岛高度
+@MainActor
+func immersiveSafeInsets(_ geo: GeometryProxy) -> EdgeInsets {
+    let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets ?? .zero
+    return EdgeInsets(top: max(geo.safeAreaInsets.top, w.top), leading: 0,
+                      bottom: max(geo.safeAreaInsets.bottom, w.bottom), trailing: 0)
 }
 
 /// 截图与外部入口：`-kantImmersive <段号>`，可加 `-kiLine n`、`-kiTap 术语`、`-kiLang de`、`-pausePlayback`

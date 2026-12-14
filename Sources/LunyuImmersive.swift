@@ -47,6 +47,7 @@ struct LunyuImmersiveView: View {
     var body: some View {
         GeometryReader { geo in
             let fit = LyFit(geo.size)
+            let inset = immersiveSafeInsets(geo)
             let tx = still ? 0 : CGFloat(light.x), ty = still ? 0 : CGFloat(light.y)
             ZStack {
                 Color.black
@@ -79,8 +80,8 @@ struct LunyuImmersiveView: View {
                     captionPlate
                 }
                 .padding(.horizontal, 12)
-                .padding(.top, geo.safeAreaInsets.top + 4)
-                .padding(.bottom, max(10, geo.safeAreaInsets.bottom))
+                .padding(.top, inset.top + 4)
+                .padding(.bottom, max(10, inset.bottom))
                 .frame(maxWidth: 620)
             }
             .frame(width: geo.size.width, height: geo.size.height)
