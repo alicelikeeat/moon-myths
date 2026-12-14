@@ -610,6 +610,7 @@ private struct ThinkerSheet: View {
                             .padding(18)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                            .background { FlowTint(shape: RoundedRectangle(cornerRadius: 22), seed: thinker.id) }
                         relations
                         if let pid = thinker.libraryId, let p = library.first(where: { $0.id == pid }) {
                             Text("深度内容").font(.headline).foregroundStyle(Color.primary).padding(.top, 6)
