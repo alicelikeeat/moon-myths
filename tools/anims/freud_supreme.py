@@ -9,4 +9,5 @@ from freud_s6 import F6   # 梦的解析 第七章（e）初级过程与次级�
 from freud_s7 import F7   # 梦的解析 第七章（f）无意识与意识、梦的现实
 DREAMS = F1 + F2 + F3 + F4 + F5 + F6 + F7
 from freud_l1 import L1   # 精神分析引论 第二讲 失误动作
-LECTURES = L1
+from freud_l2 import L2   # 精神分析引论 第三讲 失误动作（续）
+LECTURES = L1 + L2
