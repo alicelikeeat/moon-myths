@@ -2802,38 +2802,39 @@
   },
   {
    "id": "freud",
-   "kind": "none",
-   "kindLabel": "原型待查",
+   "kind": "sculpture",
+   "kindLabel": "据雕塑建模",
    "status": "待考",
-   "work": "未找到有馆藏记录的原型",
-   "author": "未载",
-   "date": "未载",
+   "work": "Sigmund Freud Monument",
+   "author": "František Navrátil",
+   "date": "1969 年，granite",
    "sitterDates": "弗洛伊德 1856—1939 年",
    "institution": "未载",
    "accession": "未载",
-   "url": "https://www.wikidata.org/wiki/Q9215",
-   "reason": "新加入的人物，还没有在 Wikidata、Europeana 与开放馆藏接口中检索原型。",
-   "relation": "未载",
+   "url": "https://www.wikidata.org/wiki/Q30303043",
+   "reason": "在 Wikidata 中找到描绘弗洛伊德的雕塑 4 件（Europeana 与开放馆藏接口暂未覆盖）；此件为他出生地普日博尔的花岗岩纪念像，收藏信息不全，未找到可打开的馆方页面。",
+   "relation": "身后作品：晚于弗洛伊德去世约 30 年，反映后世对其形象的理解，并非写真。",
    "features": [
     {
-     "name": "冠饰或发型",
+     "name": "头部外轮廓与面部比例",
      "state": "待对照"
     },
     {
-     "name": "须发与面部轮廓",
+     "name": "发型",
      "state": "待对照"
     },
     {
-     "name": "衣领与服饰",
+     "name": "衣领与胸像截断方式",
      "state": "待对照"
     }
    ],
    "inferred": [
-    "在找到原型之前，全部造型均为推定"
+    "在取得同一件原作的多角度资料之前，侧面与背面为推定",
+    "材质统一为白石，属视觉简化"
    ],
    "usage": {
     "original": "未载",
-    "reference": "未载",
+    "reference": "馆方图像的使用条件未核",
     "existing3D": "未查",
     "license": "未载",
     "attribution": "未载",
@@ -2843,10 +2844,18 @@
    },
    "model": null,
    "pending": [
-    "运行雕像检索工具，在博物馆、图书馆、档案馆中查找有明确馆藏记录的画像、照片或雕塑"
+    "找到该作品的馆方藏品页（目前只有 Wikidata 线索）",
+    "确认图像或扫描的使用许可",
+    "逐项对照三项造型特征"
    ],
-   "alternates": [],
-   "verification": "尚未检索（2026-12-15 新增），等下次运行雕像检索工具"
+   "alternates": [
+    {
+     "work": "Statue of Sigmund Freud（立像，Oscar Nemon，1971）",
+     "institution": "收藏未载",
+     "url": "https://www.wikidata.org/wiki/Q16900690"
+    }
+   ],
+   "verification": "Wikidata 检索（2026-12-15），尚未逐件人工核对作品身份与图像；David Černý 的装置《Hanging Man》是讽刺作品，不作造型参考"
   },
   {
    "id": "russell",
