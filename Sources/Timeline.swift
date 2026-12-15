@@ -142,6 +142,8 @@ let thinkers: [Thinker] = [
             thesis: "重估一切价值；权力意志与永恒轮回。"),
     Thinker(id: "james", name: "威廉·詹姆斯", region: .west, born: 1842, died: 1910, approx: false,
             thesis: "实用主义：一个观念的意义在于它带来的实际效果。"),
+    Thinker(id: "freud", name: "弗洛伊德", region: .west, born: 1856, died: 1939, approx: false,
+            thesis: "心灵大半是无意识的；梦是被压抑愿望的伪装满足。"),
     Thinker(id: "russell", name: "罗素", region: .west, born: 1872, died: 1970, approx: false,
             thesis: "用逻辑分析澄清语言、数学与知识。", libraryId: "russell"),
     Thinker(id: "wittgenstein", name: "维特根斯坦", region: .west, born: 1889, died: 1951, approx: false,
@@ -267,6 +269,7 @@ let influences: [Influence] = [
     Influence(from: "hegel", to: "marx"), Influence(from: "schopenhauer", to: "nietzsche"),
     Influence(from: "kierkegaard", to: "heidegger"), Influence(from: "heidegger", to: "sartre"),
     Influence(from: "james", to: "russell", critical: true),
+    Influence(from: "schopenhauer", to: "freud"), Influence(from: "nietzsche", to: "freud"),
 ]
 
 // MARK: - 布局
