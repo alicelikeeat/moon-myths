@@ -10,4 +10,5 @@ from freud_s7 import F7   # 梦的解析 第七章（f）无意识与意识、�
 DREAMS = F1 + F2 + F3 + F4 + F5 + F6 + F7
 from freud_l1 import L1   # 精神分析引论 第二讲 失误动作
 from freud_l2 import L2   # 精神分析引论 第三讲 失误动作（续）
-LECTURES = L1 + L2
+from freud_l3 import L3   # 精神分析引论 第四讲 失误动作（完）
+LECTURES = L1 + L2 + L3
