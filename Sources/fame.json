@@ -189,7 +189,7 @@
     "influenced": 1,
     "len": 5812
    },
-   "rank": 78
+   "rank": 79
   },
   "mozi": {
    "total": 71,
@@ -251,7 +251,7 @@
     "len": 29285,
     "sep": 20802
    },
-   "rank": 33
+   "rank": 34
   },
   "liezi": {
    "total": 57,
@@ -281,7 +281,7 @@
     "influenced": 0,
     "len": 14819
    },
-   "rank": 71
+   "rank": 72
   },
   "xunzi": {
    "total": 69,
@@ -317,7 +317,7 @@
     "len": 75350,
     "sep": 8348
    },
-   "rank": 36
+   "rank": 37
   },
   "hanfei": {
    "total": 73,
@@ -473,7 +473,7 @@
     "influenced": 0,
     "len": 13774
    },
-   "rank": 60
+   "rank": 61
   },
   "zhangzai": {
    "total": 65,
@@ -503,7 +503,7 @@
     "influenced": 0,
     "len": 53209
    },
-   "rank": 52
+   "rank": 53
   },
   "ercheng": {
    "total": 66,
@@ -533,7 +533,7 @@
     "influenced": 0,
     "len": 11754
    },
-   "rank": 45
+   "rank": 46
   },
   "luxiangshan": {
    "total": 60,
@@ -563,7 +563,7 @@
     "influenced": 0,
     "len": 9591
    },
-   "rank": 64
+   "rank": 65
   },
   "wangyangming": {
    "total": 67,
@@ -594,7 +594,7 @@
     "len": 48151,
     "sep": 8257
    },
-   "rank": 42
+   "rank": 43
   },
   "wangfuzhi": {
    "total": 60,
@@ -624,7 +624,7 @@
     "influenced": 0,
     "len": 35812
    },
-   "rank": 65
+   "rank": 66
   },
   "guyanwu": {
    "total": 63,
@@ -654,7 +654,7 @@
     "influenced": 0,
     "len": 50890
    },
-   "rank": 58
+   "rank": 59
   },
   "wangchong": {
    "total": 57,
@@ -678,7 +678,7 @@
     "influenced": 0,
     "len": 26012
    },
-   "rank": 72
+   "rank": 73
   },
   "gongsunlong": {
    "total": 54,
@@ -702,7 +702,7 @@
     "len": 15616,
     "sep": 16674
    },
-   "rank": 79
+   "rank": 80
   },
   "guanzhong": {
    "total": 66,
@@ -732,7 +732,7 @@
     "influenced": 0,
     "len": 16773
    },
-   "rank": 46
+   "rank": 47
   },
   "sunwu": {
    "total": 70,
@@ -762,7 +762,7 @@
     "influenced": 2,
     "len": 32885
    },
-   "rank": 34
+   "rank": 35
   },
   "zhouyi": {
    "total": 84,
@@ -822,7 +822,7 @@
     "influenced": 0,
     "len": 11454
    },
-   "rank": 53
+   "rank": 54
   },
   "zhaoshuang": {
    "total": 56,
@@ -852,7 +852,7 @@
     "influenced": 0,
     "len": 6171
    },
-   "rank": 74
+   "rank": 75
   },
   "socrates": {
    "total": 76,
@@ -983,7 +983,7 @@
     "len": 19513,
     "sep": 15260
    },
-   "rank": 66
+   "rank": 67
   },
   "epictetus": {
    "total": 56,
@@ -1007,7 +1007,7 @@
     "influenced": 1,
     "len": 21877
    },
-   "rank": 75
+   "rank": 76
   },
   "marcusaurelius": {
    "total": 70,
@@ -1038,7 +1038,7 @@
     "len": 143070,
     "sep": 8903
    },
-   "rank": 35
+   "rank": 36
   },
   "augustine": {
    "total": 84,
@@ -1167,7 +1167,7 @@
     "len": 73045,
     "sep": 10654
    },
-   "rank": 56
+   "rank": 57
   },
   "descartes": {
    "total": 79,
@@ -1228,7 +1228,7 @@
     "len": 10658,
     "sep": 15327
    },
-   "rank": 43
+   "rank": 44
   },
   "pascal": {
    "total": 71,
@@ -1300,7 +1300,7 @@
     "len": 127006,
     "sep": 15408
    },
-   "rank": 47
+   "rank": 48
   },
   "locke": {
    "total": 76,
@@ -1396,7 +1396,7 @@
     "len": 107153,
     "sep": 17616
    },
-   "rank": 61
+   "rank": 62
   },
   "hume": {
    "total": 72,
@@ -1560,7 +1560,7 @@
     "len": 166781,
     "sep": 13669
    },
-   "rank": 54
+   "rank": 55
   },
   "kierkegaard": {
    "total": 66,
@@ -1585,7 +1585,7 @@
     "len": 157989,
     "sep": 18332
    },
-   "rank": 48
+   "rank": 49
   },
   "mill": {
    "total": 68,
@@ -1616,7 +1616,7 @@
     "len": 127989,
     "sep": 19270
    },
-   "rank": 39
+   "rank": 40
   },
   "marx": {
    "total": 88,
@@ -1715,7 +1715,42 @@
     "len": 94964,
     "sep": 8914
    },
-   "rank": 62
+   "rank": 63
+  },
+  "freud": {
+   "total": 71,
+   "parts": {
+    "hist": 20,
+    "scholar": 22,
+    "popular": 19,
+    "official": 4,
+    "time": 6
+   },
+   "hist": [
+    {
+     "t": "创立精神分析：无意识、压抑与梦的解析深刻影响 20 世纪的心理学、精神医学与文学艺术",
+     "u": "https://en.wikipedia.org/wiki/Psychoanalysis"
+    }
+   ],
+   "off": [
+    {
+     "t": "1930 年获法兰克福市歌德奖",
+     "u": "https://en.wikipedia.org/wiki/Goethe_Prize",
+     "p": 2
+    },
+    {
+     "t": "1933 年其著作在纳粹焚书中被焚毁",
+     "u": "https://en.wikipedia.org/wiki/Nazi_book_burnings",
+     "p": -2
+    }
+   ],
+   "metrics": {
+    "langs": 193,
+    "views": 1679316,
+    "influenced": 42,
+    "len": 215516
+   },
+   "rank": 29
   },
   "russell": {
    "total": 71,
@@ -1756,7 +1791,7 @@
     "len": 196054,
     "sep": 21326
    },
-   "rank": 29
+   "rank": 30
   },
   "wittgenstein": {
    "total": 67,
@@ -1781,7 +1816,7 @@
     "len": 208780,
     "sep": 16019
    },
-   "rank": 44
+   "rank": 45
   },
   "heidegger": {
    "total": 66,
@@ -1816,7 +1851,7 @@
     "len": 124821,
     "sep": 30205
    },
-   "rank": 49
+   "rank": 50
   },
   "sartre": {
    "total": 69,
@@ -1847,7 +1882,7 @@
     "len": 105524,
     "sep": 18239
    },
-   "rank": 37
+   "rank": 38
   },
   "camus": {
    "total": 66,
@@ -1878,7 +1913,7 @@
     "len": 66225,
     "sep": 13411
    },
-   "rank": 50
+   "rank": 51
   },
   "euclid": {
    "total": 74,
@@ -1936,7 +1971,7 @@
     "influenced": 3,
     "len": 76873
    },
-   "rank": 30
+   "rank": 31
   },
   "newton": {
    "total": 91,
@@ -2006,7 +2041,7 @@
     "len": 105342,
     "sep": 19073
    },
-   "rank": 31
+   "rank": 32
   },
   "apollonius": {
    "total": 66,
@@ -2030,7 +2065,7 @@
     "influenced": 0,
     "len": 59104
    },
-   "rank": 51
+   "rank": 52
   },
   "diophantus": {
    "total": 56,
@@ -2054,7 +2089,7 @@
     "influenced": 2,
     "len": 30231
    },
-   "rank": 76
+   "rank": 77
   },
   "zuchongzhi": {
    "total": 69,
@@ -2089,7 +2124,7 @@
     "influenced": 0,
     "len": 15768
    },
-   "rank": 38
+   "rank": 39
   },
   "alkhwarizmi": {
    "total": 68,
@@ -2113,7 +2148,7 @@
     "influenced": 1,
     "len": 81157
    },
-   "rank": 40
+   "rank": 41
   },
   "fibonacci": {
    "total": 60,
@@ -2137,7 +2172,7 @@
     "influenced": 1,
     "len": 25643
    },
-   "rank": 67
+   "rank": 68
   },
   "liye": {
    "total": 56,
@@ -2161,7 +2196,7 @@
     "influenced": 0,
     "len": 32722
    },
-   "rank": 77
+   "rank": 78
   },
   "qinjiushao": {
    "total": 57,
@@ -2185,7 +2220,7 @@
     "influenced": 0,
     "len": 10322
    },
-   "rank": 73
+   "rank": 74
   },
   "yanghui": {
    "total": 53,
@@ -2209,7 +2244,7 @@
     "influenced": 0,
     "len": 7870
    },
-   "rank": 81
+   "rank": 82
   },
   "zhushijie": {
    "total": 54,
@@ -2233,7 +2268,7 @@
     "influenced": 0,
     "len": 6411
    },
-   "rank": 80
+   "rank": 81
   },
   "xuguangqi": {
    "total": 68,
@@ -2263,7 +2298,7 @@
     "influenced": 0,
     "len": 47030
    },
-   "rank": 41
+   "rank": 42
   },
   "fermat": {
    "total": 58,
@@ -2287,7 +2322,7 @@
     "influenced": 3,
     "len": 22936
    },
-   "rank": 69
+   "rank": 70
   },
   "meiwending": {
    "total": 52,
@@ -2317,7 +2352,7 @@
     "influenced": 0,
     "len": 6273
    },
-   "rank": 82
+   "rank": 83
   },
   "euler": {
    "total": 71,
@@ -2347,7 +2382,7 @@
     "influenced": 6,
     "len": 105161
    },
-   "rank": 32
+   "rank": 33
   },
   "gauss": {
    "total": 74,
@@ -2407,7 +2442,7 @@
     "len": 66033,
     "sep": 14958
    },
-   "rank": 59
+   "rank": 60
   },
   "riemann": {
    "total": 58,
@@ -2435,7 +2470,7 @@
     "influenced": 2,
     "len": 27001
    },
-   "rank": 70
+   "rank": 71
   },
   "dedekind": {
    "total": 61,
@@ -2460,7 +2495,7 @@
     "len": 18324,
     "sep": 15867
    },
-   "rank": 63
+   "rank": 64
   },
   "cantor": {
    "total": 60,
@@ -2484,7 +2519,7 @@
     "influenced": 3,
     "len": 83181
    },
-   "rank": 68
+   "rank": 69
   },
   "hilbert": {
    "total": 65,
@@ -2509,7 +2544,7 @@
     "len": 61672,
     "sep": 10745
    },
-   "rank": 55
+   "rank": 56
   },
   "godel": {
    "total": 64,
@@ -2540,7 +2575,7 @@
     "len": 59733,
     "sep": 19675
    },
-   "rank": 57
+   "rank": 58
   }
  },
  "note": "说明：学者评价与民间热度的数据源以英文世界为主，会低估部分中国思想家，因此民间热度同时计入中文维基浏览量。评分只反映可量化的影响力与可查证的事实，不代表对其学说是非的判断。数据抓取于 2026 年 11 月。"
