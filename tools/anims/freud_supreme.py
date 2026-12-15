@@ -4,5 +4,6 @@ from freud_s2 import F2   # 梦的解析 第七章开头、（a）梦的遗忘
 
 from freud_s3 import F3   # 梦的解析 第七章（b）退行
 from freud_s4 import F4   # 梦的解析 第七章（c）愿望满足
-DREAMS = F1 + F2 + F3 + F4
+from freud_s5 import F5   # 梦的解析 第七章（d）惊醒、梦的功能、焦虑梦
+DREAMS = F1 + F2 + F3 + F4 + F5
 LECTURES = []
