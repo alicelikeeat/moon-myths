@@ -1,0 +1,6 @@
+"""弗洛伊德两本书的至高级段落：每段一个手写动画 + 形式化公式 + 分析。分文件写，这里汇总。"""
+from freud_s1 import F1   # 梦的解析 第二章：释梦的方法、伊尔玛之梦
+from freud_s2 import F2   # 梦的解析 第七章开头、（a）梦的遗忘
+
+DREAMS = F1 + F2
+LECTURES = []
