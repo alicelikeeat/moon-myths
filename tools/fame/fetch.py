@@ -22,7 +22,7 @@ T = {
  "berkeley": ("George Berkeley", "berkeley"), "hume": ("David Hume", "hume"), "rousseau": ("Jean-Jacques Rousseau", "rousseau"),
  "kant": ("Immanuel Kant", "kant"), "hegel": ("Georg Wilhelm Friedrich Hegel", "hegel"), "schopenhauer": ("Arthur Schopenhauer", "schopenhauer"),
  "kierkegaard": ("Søren Kierkegaard", "kierkegaard"), "mill": ("John Stuart Mill", "mill"), "marx": ("Karl Marx", "marx"),
- "nietzsche": ("Friedrich Nietzsche", "nietzsche"), "james": ("William James", "james"), "russell": ("Bertrand Russell", "russell"),
+ "nietzsche": ("Friedrich Nietzsche", "nietzsche"), "james": ("William James", "james"), "freud": ("Sigmund Freud", None), "russell": ("Bertrand Russell", "russell"),
  "wittgenstein": ("Ludwig Wittgenstein", "wittgenstein"), "heidegger": ("Martin Heidegger", "heidegger"), "sartre": ("Jean-Paul Sartre", "sartre"),
  "camus": ("Albert Camus", "camus"), "euclid": ("Euclid", None), "liuhui": ("Liu Hui", None),
  "archimedes": ("Archimedes", None), "zhaoshuang": ("Zhao Shuang", None), "newton": ("Isaac Newton", "newton"),

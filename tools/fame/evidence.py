@@ -135,6 +135,8 @@ E = {
 "nietzsche": dict(h=18, hist=[("“上帝死了”与价值重估深刻影响 20 世纪哲学、文学与心理学", en("Friedrich_Nietzsche")),
   ("其妹篡改编辑的遗稿后被纳粹宣传利用", en("Elisabeth_Förster-Nietzsche"))], off=[]),
 "james": dict(h=15, hist=[("《心理学原理》奠定美国心理学；与皮尔士共同开创实用主义", en("William_James"))], off=[]),
+"freud": dict(h=20, hist=[("创立精神分析：无意识、压抑与梦的解析深刻影响 20 世纪的心理学、精神医学与文学艺术", en("Psychoanalysis"))],
+ off=[("1930 年获法兰克福市歌德奖", en("Goethe_Prize"), 2), ("1933 年其著作在纳粹焚书中被焚毁", en("Nazi_book_burnings"), -2)]),
 "russell": dict(h=19, hist=[("与怀特海著《数学原理》，开创分析哲学；晚年领导反核运动（《罗素—爱因斯坦宣言》）", en("Russell–Einstein_Manifesto"))],
  off=[("1949 年获英王授予功绩勋章", en("Bertrand_Russell"), 2), ("1950 年获诺贝尔文学奖", en("Bertrand_Russell"), 3),
   ("1940 年纽约法院撤销其纽约城市学院教职任命", en("Kay_v._Board_of_Higher_Education"), -1)]),

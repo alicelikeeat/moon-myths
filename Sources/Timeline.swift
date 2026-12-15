@@ -142,6 +142,8 @@ let thinkers: [Thinker] = [
             thesis: "重估一切价值；权力意志与永恒轮回。"),
     Thinker(id: "james", name: "威廉·詹姆斯", region: .west, born: 1842, died: 1910, approx: false,
             thesis: "实用主义：一个观念的意义在于它带来的实际效果。"),
+    Thinker(id: "freud", name: "弗洛伊德", region: .west, born: 1856, died: 1939, approx: false,
+            thesis: "心灵大半是无意识的；梦是被压抑愿望的伪装满足。"),
     Thinker(id: "russell", name: "罗素", region: .west, born: 1872, died: 1970, approx: false,
             thesis: "用逻辑分析澄清语言、数学与知识。", libraryId: "russell"),
     Thinker(id: "wittgenstein", name: "维特根斯坦", region: .west, born: 1889, died: 1951, approx: false,
@@ -267,6 +269,7 @@ let influences: [Influence] = [
     Influence(from: "hegel", to: "marx"), Influence(from: "schopenhauer", to: "nietzsche"),
     Influence(from: "kierkegaard", to: "heidegger"), Influence(from: "heidegger", to: "sartre"),
     Influence(from: "james", to: "russell", critical: true),
+    Influence(from: "schopenhauer", to: "freud"), Influence(from: "nietzsche", to: "freud"),
 ]
 
 // MARK: - 布局
@@ -763,6 +766,8 @@ let thinkerWorks: [String: [Book]] = [
     "kant": [work("groundwork", "道德形而上学奠基", "Grundlegung zur Metaphysik der Sitten (tr. Abbott)", "1785", "绝对命令。阿博特英译。")],
     "nietzsche": [work("bge", "善恶的彼岸", "Beyond Good and Evil (tr. Zimmern)", "1886", "齐默恩英译。"),
                   work("zarathustra", "查拉图斯特拉如是说", "Also sprach Zarathustra", "1883–1885", "德文原文 + 康芒（Common）英译。")],
+    "freud": [work("freud-dreams", "梦的解析", "Die Traumdeutung", "1900", "德文第四版（1914）+ 布里尔英译（1913）。"),
+              work("freud-lectures", "精神分析引论", "Vorlesungen zur Einführung in die Psychoanalyse", "1916–1917", "1920 年英译，霍尔作序。")],
 ]
 
 /// 时间轴人物著作的全文版本
@@ -799,6 +804,8 @@ let thinkerFullTexts: [String: [FullText]] = [
     "ethics": [FullText(id: "ethics-en", label: "English")],
     "enquiry": [FullText(id: "enquiry-en", label: "English")],
     "zarathustra": [FullText(id: "zarathustra-de", label: "Deutsch"), FullText(id: "zarathustra-en", label: "English")],
+    "freud-dreams": [FullText(id: "freud-dreams-en", label: "English"), FullText(id: "freud-dreams-de", label: "Deutsch")],
+    "freud-lectures": [FullText(id: "freud-lectures-en", label: "English")],
     "nicomachean": [FullText(id: "ethics-aristotle-en", label: "English")],
     "summa": [FullText(id: "summa-en", label: "English")],
     "monadologie": [FullText(id: "monadologie-fr", label: "Français")],

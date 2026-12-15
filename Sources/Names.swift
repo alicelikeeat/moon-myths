@@ -62,6 +62,7 @@ let foreignNames: [String: (String, String, String)] = [
     "marx": ("Marx", "Marx", "Marx"),
     "nietzsche": ("Nietzsche", "Nietzsche", "Nietzsche"),
     "james": ("William James", "William James", "William James"),
+    "freud": ("Freud", "Freud", "Freud"),
     "russell": ("Russell", "Russell", "Russell"),
     "wittgenstein": ("Wittgenstein", "Wittgenstein", "Wittgenstein"),
     "heidegger": ("Heidegger", "Heidegger", "Heidegger"),

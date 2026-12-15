@@ -2801,6 +2801,54 @@
    "verification": "Wikidata、Europeana 与开放馆藏接口检索 + 馆方链接可达性校验（2026-11-26），尚未逐件人工核对作品身份与图像"
   },
   {
+   "id": "freud",
+   "kind": "none",
+   "kindLabel": "原型待查",
+   "status": "待考",
+   "work": "未找到有馆藏记录的原型",
+   "author": "未载",
+   "date": "未载",
+   "sitterDates": "弗洛伊德 1856—1939 年",
+   "institution": "未载",
+   "accession": "未载",
+   "url": "https://www.wikidata.org/wiki/Q9215",
+   "reason": "新加入的人物，还没有在 Wikidata、Europeana 与开放馆藏接口中检索原型。",
+   "relation": "未载",
+   "features": [
+    {
+     "name": "冠饰或发型",
+     "state": "待对照"
+    },
+    {
+     "name": "须发与面部轮廓",
+     "state": "待对照"
+    },
+    {
+     "name": "衣领与服饰",
+     "state": "待对照"
+    }
+   ],
+   "inferred": [
+    "在找到原型之前，全部造型均为推定"
+   ],
+   "usage": {
+    "original": "未载",
+    "reference": "未载",
+    "existing3D": "未查",
+    "license": "未载",
+    "attribution": "未载",
+    "adapt": "待核",
+    "distribute": "待核",
+    "thumbnail": "待核"
+   },
+   "model": null,
+   "pending": [
+    "运行雕像检索工具，在博物馆、图书馆、档案馆中查找有明确馆藏记录的画像、照片或雕塑"
+   ],
+   "alternates": [],
+   "verification": "尚未检索（2026-12-15 新增），等下次运行雕像检索工具"
+  },
+  {
    "id": "russell",
    "kind": "photo",
    "kindLabel": "据历史影像重建",

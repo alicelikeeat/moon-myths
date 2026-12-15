@@ -349,6 +349,9 @@ func cartoonFigure(for t: Thinker) -> Entity {
         add(Toy.g7, Toy.black, [0, headY + 0.003, -0.006])                  // 展脚
     }
     // 个别人物的小道具
+    if t.id == "freud" {
+        add(Toy.g12, Toy.grey, [0, headY - 0.0062, 0.0042], scale: [0.95, 0.85, 0.6])   // 修剪整齐的白胡子
+    }
     if t.id == "russell" {
         add(Toy.g10, Toy.black, [0.0035, headY - 0.0035, 0.0105])
         add(Toy.g9, Toy.c3, [0.0055, headY - 0.0045, 0.0128])
@@ -450,6 +453,9 @@ struct CartoonAvatar: View {
             ctx.fill(circle(cx + hr * 0.36, hy + hr * 0.05, hr * 0.11), with: .color(CartoonPalette.ink))
             ctx.fill(ellipse(cx - hr * 0.58, hy + hr * 0.35, hr * 0.17, hr * 0.1), with: .color(Color(red: 1, green: 0.6, blue: 0.6).opacity(0.8)))
             ctx.fill(ellipse(cx + hr * 0.58, hy + hr * 0.35, hr * 0.17, hr * 0.1), with: .color(Color(red: 1, green: 0.6, blue: 0.6).opacity(0.8)))
+            if thinker.id == "freud" {
+                ctx.fill(ellipse(cx, hy + hr * 0.72, hr * 0.5, hr * 0.4), with: .color(CartoonPalette.grey))
+            }
             if thinker.id == "russell" {
                 var pipe = Path(); pipe.move(to: CGPoint(x: cx + hr * 0.2, y: hy + hr * 0.55)); pipe.addLine(to: CGPoint(x: cx + hr * 0.85, y: hy + hr * 0.75))
                 ctx.stroke(pipe, with: .color(CartoonPalette.ink), lineWidth: max(1, s * 0.03))
@@ -470,7 +476,7 @@ private var figureTemplates: [String: Entity] = [:]
 func figureSlot(for t: Thinker, scale: Float = 1) -> Entity {
     let slot = Entity()
     slot.scale = .init(repeating: scale)
-    let key = "\(CartoonStyle.of(t).rawValue)|\(FameTier(fameTotal(t)))|\(t.id == "russell" ? "pipe" : "")"
+    let key = "\(CartoonStyle.of(t).rawValue)|\(FameTier(fameTotal(t)))|\(t.id == "russell" ? "pipe" : t.id == "freud" ? "beard" : "")"
     if figureTemplates[key] == nil { figureTemplates[key] = cartoonFigure(for: t) }
     slot.addChild(figureTemplates[key]!.clone(recursive: true))
     StatueLoader.shared.load(t.id, into: slot)
