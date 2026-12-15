@@ -49,3 +49,21 @@ for lang in ("en", "de"):
     out = {"textId": tid, "title": "白话导读", "label": "AI 解读", "note": note, "count": len(items), "total": len(paras), "items": items}
     json.dump(out, open(os.path.join(ROOT, "plain", f"{tid}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"{tid}: {len(items)} / {len(paras)}")
+
+# —— 弗洛伊德两本书的白话导读（AI 解读）：取至高动画里逐拍写好的讲解 ——
+import sys
+sys.path.insert(0, os.path.join(ROOT, "tools")); sys.path.insert(0, os.path.join(ROOT, "tools", "anims"))
+from freud_supreme import DREAMS, LECTURES
+def _sent(h):
+    h = h.strip()
+    return h if h[-1:] in "。？！”…" else h + "。"
+for tid, scenes, cover in (("freud-dreams-en", DREAMS, "第二章和第七章"), ("freud-lectures-en", LECTURES, "第二至第四讲")):
+    paras = [p for s in json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))["sections"] for p in s["paragraphs"]]
+    items = {}
+    for sc in scenes:
+        i = sc["en"]
+        items[fingerprint(paras[i])] = {"i": i, "t": "".join(_sent(b["headline"]) for b in sc["beats"]), "s": sc["title"]}
+    note = f"Pure 白话导读（AI 解读）：每段一小段讲解和一句话要点，不是译文，以原文为准。目前覆盖{cover}。"
+    out = {"textId": tid, "title": "白话导读", "label": "AI 解读", "note": note, "count": len(items), "total": len(paras), "items": items}
+    json.dump(out, open(os.path.join(ROOT, "plain", f"{tid}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{tid}: {len(items)} / {len(paras)}")

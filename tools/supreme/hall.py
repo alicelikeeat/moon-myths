@@ -61,13 +61,68 @@ def g(a, b): return (f"第{a}–{b}章", f"Chapters {a}–{b}", a, b)
 DDJ = [("道经", "Dao Jing · 1–37", "circle.dotted", [g(1, 9), g(10, 18), g(19, 27), g(28, 37)]),
        ("德经", "De Jing · 38–81", "drop", [g(38, 46), g(47, 55), g(56, 64), g(65, 73), g(74, 81)])]
 
-BOOKS = {"kant-cpr-en": ("kant-cpr", KANT), "lunyu-zh": ("lunyu", None), "daodejing-zh": ("daodejing", DDJ)}
+
+def _ranges(tid):
+    text = json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))
+    out, n = [], 0
+    for sec in text["sections"]:
+        out.append((n, n + len(sec["paragraphs"]) - 1)); n += len(sec["paragraphs"])
+    return out
+
+def dreams_parts():
+    r = _ranges("freud-dreams-en")
+    def span(a, b): return r[a][0], r[b][1]
+    def c(z, e, a, b): return (z, e) + span(a, b)
+    return [
+        ("序言与第一章", "Prefaces · Chapter I", "books.vertical", [
+            c("序言", "Prefaces", 0, 3), c("第一章 梦的科学文献", "I · The scientific literature", 4, 4)]),
+        ("第二章至第四章", "Chapters II–IV", "moon.stars", [
+            c("第二章 释梦的方法：伊尔玛之梦", "II · Method · Irma's injection", 5, 7),
+            c("第三章 梦是愿望的满足", "III · Wish-fulfilment", 8, 8),
+            c("第四章 梦的伪装", "IV · Distortion in dreams", 9, 9)]),
+        ("第五章 梦的材料与来源", "V · Material and sources", "tray.full", [
+            c("最近的与无关紧要的印象", "(a) Recent impressions", 10, 11),
+            c("幼年材料", "(b) Infantile material", 12, 12),
+            c("躯体来源", "(c) Somatic sources", 13, 13),
+            c("典型的梦", "(d) Typical dreams", 14, 14)]),
+        ("第六章 梦的工作", "VI · The dream-work", "gearshape.2", [
+            c("凝缩作用", "(a) Condensation", 15, 17), c("移置作用", "(b) Displacement", 18, 18),
+            c("梦的表现手段", "(c) Means of representation", 19, 19), c("对可表现性的考虑", "(d) Presentability", 20, 20),
+            c("例子：梦中的计算与言语", "(e) Examples", 21, 21), c("荒谬的梦", "(f) Absurd dreams", 22, 22),
+            c("梦中的情感", "(g) Affects", 23, 23), c("润饰作用", "(h) Secondary elaboration", 24, 24)]),
+        ("第七章 梦过程的心理学", "VII · Psychology of the dream processes", "brain.head.profile", [
+            c("导言", "Introduction", 25, 25), c("梦的遗忘", "(a) Forgetting of dreams", 26, 26),
+            c("退行", "(b) Regression", 27, 27), c("愿望满足", "(c) Wish-fulfilment", 28, 28),
+            c("惊醒、梦的功能、焦虑梦", "(d) Waking · function · anxiety", 29, 29),
+            c("初级过程与次级过程", "(e) Primary and secondary processes", 30, 30),
+            c("无意识与意识", "(f) The unconscious and consciousness", 31, 31)]),
+    ]
+
+LECT_ZH = ["序言", "第一讲 绪论", "第二讲 失误动作", "第三讲 失误动作（续）", "第四讲 失误动作（完）",
+    "第五讲 梦：困难与初步探讨", "第六讲 释梦的前提与技术", "第七讲 显梦与隐念", "第八讲 儿童的梦", "第九讲 梦的稽查",
+    "第十讲 梦的象征", "第十一讲 梦的工作", "第十二讲 梦例分析", "第十三讲 梦的古老特征与幼稚性", "第十四讲 愿望满足",
+    "第十五讲 疑问与批评", "第十六讲 精神分析与精神病学", "第十七讲 症状的意义", "第十八讲 创伤的固着与无意识",
+    "第十九讲 抵抗与压抑", "第二十讲 人类的性生活", "第二十一讲 力比多的发展与性组织", "第二十二讲 发展、退行与病因",
+    "第二十三讲 症状形成的途径", "第二十四讲 普通的神经质", "第二十五讲 焦虑", "第二十六讲 力比多理论与自恋",
+    "第二十七讲 移情", "第二十八讲 分析疗法"]
+
+def lectures_parts():
+    r = _ranges("freud-lectures-en")
+    ch = [(z, "Preface" if i == 0 else f"Lecture {i}", a, b) for i, (z, (a, b)) in enumerate(zip(LECT_ZH, r))]
+    return [("第一部 失误动作", "Part I · The psychology of errors", "exclamationmark.bubble", ch[:5]),
+            ("第二部 梦", "Part II · The dream", "moon.zzz", ch[5:16]),
+            ("第三部 神经症通论", "Part III · General theory of the neuroses", "brain", ch[16:])]
+
+BOOKS = {"kant-cpr-en": ("kant-cpr", KANT), "lunyu-zh": ("lunyu", None), "daodejing-zh": ("daodejing", DDJ),
+         "freud-dreams-en": ("freud-dreams", "dreams"), "freud-lectures-en": ("freud-lectures", "lectures")}
 
 def norm(s): return re.sub(r"\s+", " ", s)
 
 def build(tid):
     book, parts = BOOKS[tid]
     if parts is None: parts = lunyu_parts()
+    elif parts == "dreams": parts = dreams_parts()
+    elif parts == "lectures": parts = lectures_parts()
     text = json.load(open(os.path.join(ROOT, "texts", f"{tid}.json")))
     paras = [norm(p) for s in text["sections"] for p in s["paragraphs"]]
     anim = json.load(open(os.path.join(ROOT, "anims", f"{tid}.json")))
