@@ -766,6 +766,8 @@ let thinkerWorks: [String: [Book]] = [
     "kant": [work("groundwork", "道德形而上学奠基", "Grundlegung zur Metaphysik der Sitten (tr. Abbott)", "1785", "绝对命令。阿博特英译。")],
     "nietzsche": [work("bge", "善恶的彼岸", "Beyond Good and Evil (tr. Zimmern)", "1886", "齐默恩英译。"),
                   work("zarathustra", "查拉图斯特拉如是说", "Also sprach Zarathustra", "1883–1885", "德文原文 + 康芒（Common）英译。")],
+    "freud": [work("freud-dreams", "梦的解析", "Die Traumdeutung", "1900", "德文第四版（1914）+ 布里尔英译（1913）。"),
+              work("freud-lectures", "精神分析引论", "Vorlesungen zur Einführung in die Psychoanalyse", "1916–1917", "1920 年英译，霍尔作序。")],
 ]
 
 /// 时间轴人物著作的全文版本
@@ -802,6 +804,8 @@ let thinkerFullTexts: [String: [FullText]] = [
     "ethics": [FullText(id: "ethics-en", label: "English")],
     "enquiry": [FullText(id: "enquiry-en", label: "English")],
     "zarathustra": [FullText(id: "zarathustra-de", label: "Deutsch"), FullText(id: "zarathustra-en", label: "English")],
+    "freud-dreams": [FullText(id: "freud-dreams-en", label: "English"), FullText(id: "freud-dreams-de", label: "Deutsch")],
+    "freud-lectures": [FullText(id: "freud-lectures-en", label: "English")],
     "nicomachean": [FullText(id: "ethics-aristotle-en", label: "English")],
     "summa": [FullText(id: "summa-en", label: "English")],
     "monadologie": [FullText(id: "monadologie-fr", label: "Français")],
