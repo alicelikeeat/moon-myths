@@ -3,5 +3,6 @@ from freud_s1 import F1   # 梦的解析 第二章：释梦的方法、伊尔玛
 from freud_s2 import F2   # 梦的解析 第七章开头、（a）梦的遗忘
 
 from freud_s3 import F3   # 梦的解析 第七章（b）退行
-DREAMS = F1 + F2 + F3
+from freud_s4 import F4   # 梦的解析 第七章（c）愿望满足
+DREAMS = F1 + F2 + F3 + F4
 LECTURES = []
